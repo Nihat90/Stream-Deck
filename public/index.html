@@ -881,7 +881,7 @@ function loadPlaylists(force) {
 }
 function renderSpotify(w, h) {
   var st = spotify.status || {}, land = w > h && w >= 700, html = [], i;
-  var avail = h - 60 - 24;
+  var avail = h - 60 - 24 - tickerH();
   var nowW = land ? Math.min(380, Math.floor((w - 24) * 0.38)) : w - 24;
   var sideW = land ? w - 24 - nowW : w - 24;
   var art = land ? nowW - 12 - 34 : Math.min(150, Math.floor(w * 0.22));
@@ -1027,7 +1027,7 @@ function ytmSearch() {
 }
 function renderYtm(w, h) {
   var land = w > h && w >= 700, html = [];
-  var avail = h - 60 - 24;
+  var avail = h - 60 - 24 - tickerH();
   var nowW = land ? Math.min(380, Math.floor((w - 24) * 0.38)) : w - 24;
   var sideW = land ? w - 24 - nowW : w - 24;
   var art = land ? nowW - 12 - 34 : Math.min(150, Math.floor(w * 0.22));

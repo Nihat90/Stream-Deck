@@ -10,13 +10,15 @@ StreamDeck/
 ├── server.py            Python/Flask-Server (Aktionen, Live-Werte, Fotos)
 ├── photos_library.py    Bilder aus der Fotos-App (Export per AppleScript)
 ├── spotify_api.py       Spotify-Playlists über die Web API (optional)
-├── requirements.txt     flask, flask-sock, certifi
 ├── spotify.json         deine Spotify-Client-ID (optional, nicht im Repo)
+├── prayer.py            Gebetszeiten von Diyanet (mit Tagescache)
+├── requirements.txt     flask, flask-sock, certifi
 ├── default_config.json  Beispielkacheln für den ersten Start
 ├── config.json          deine Kacheln und Seiten (entsteht beim ersten Speichern, nicht im Repo)
 └── public/
     ├── index.html       Oberfläche fürs iPad (ES5, läuft auf iOS 12)
-    └── backend.js       Verbindung zum Mac (WebSocket, sonst Polling)
+    ├── backend.js       Verbindung zum Mac (WebSocket, sonst Polling)
+    └── prayer.js        Gebetszeiten-Kachel
 ```
 
 ## 1. Auf dem Mac starten
@@ -111,6 +113,18 @@ Einzelne Playlists, Alben oder Songs kannst du auch auf normale Kacheln legen: A
 Kacheln bearbeitest du direkt auf dem iPad über **Bearbeiten**; gespeichert wird in `config.json` auf dem Mac.
 
 Jede Kachel kann unter **Größe** auf Normal (1x1), Breit (2x1), Hoch (1x2) oder Groß (2x2) gestellt werden; in der `config.json` steht das als `"w": 2` und `"h": 2`. Die Kacheln werden der Reihe nach in das erste freie Feld gelegt, in das sie passen, so bleiben keine Lücken.
+
+## Gebetszeiten (Diyanet)
+
+Neue Kachel → Typ **Live-Info** → Quelle **Gebetszeiten (Diyanet)**. Dann Land, Stadt und Bezirk wählen oder auf **Standort vorschlagen** tippen (der Mac schätzt den Ort über seine Internetverbindung). Die Kachel zeigt die nächste Gebetszeit mit Countdown; antippen zeigt alle Zeiten des Tages (İmsak, Güneş, Öğle, İkindi, Akşam, Yatsı).
+
+Der Mac holt die Zeiten von der Diyanet-Webseite (namazvakitleri.diyanet.gov.tr), bei Problemen vom Spiegel ezanvakti.emushaf.net, und speichert sie für mehrere Wochen in `.cache/prayer/`. Ohne Internet läuft die Kachel mit diesem Vorrat weiter.
+
+Optional: Wer Zugangsdaten für die offizielle Diyanet-API hat (awqatsalah.diyanet.gov.tr), legt neben `server.py` eine Datei `diyanet_login.json` an. Sie wird dann zuerst genutzt und bleibt außerhalb des Repos:
+
+```json
+{ "email": "du@example.com", "password": "dein-passwort" }
+```
 
 ## Sicherheit
 

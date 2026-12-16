@@ -19,3 +19,6 @@ config.json
 # Spotify: eigene Client-ID und Anmeldedaten (siehe README)
 spotify.json
 .spotify_token.json
+
+# Zugangsdaten fuer die offizielle Diyanet-API (optional)
+diyanet_login.json

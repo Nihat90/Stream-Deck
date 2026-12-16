@@ -24,7 +24,7 @@ import prayer
 from audio_output import AudioOutput
 from photos_library import PhotosLibrary
 from spotify_api import SpotifyError, SpotifyWeb
-from ytmusic import YouTubeMusic
+from ytmusic import NoTab, YouTubeMusic
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 PUBLIC = os.path.join(BASE, "public")
@@ -483,6 +483,48 @@ def spotify_callback():
         return page("Das hat nicht geklappt", str(e)), 400
     broadcast({"type": "spotify", "status": spotify.status()})
     return page("Mit Spotify verbunden", "Deine Playlists erscheinen jetzt auf dem iPad. Du kannst dieses Fenster schließen.")
+
+
+# ---------------------------------------------------------------- YouTube Music (Seite auf dem iPad)
+ytm_cache = {"library": None, "at": 0.0}
+
+
+def ytm_call(fn):
+    try:
+        return jsonify(dict(ok=True, **fn()))
+    except NoTab:
+        return jsonify({"ok": False, "notab": True, "error": "Am Mac ist kein YouTube-Music-Tab offen."})
+    except Exception as e:  # noqa: BLE001 - Meldung geht ans iPad
+        log("YouTube Music:", e)
+        return jsonify({"ok": False, "error": str(e)})
+
+
+@app.route("/api/ytmusic/library")
+def ytmusic_library():
+    def load():
+        if request.args.get("refresh") == "1" or not ytm_cache["library"] or time.time() - ytm_cache["at"] > 600:
+            ytm_cache["library"] = ytm.library()
+            ytm_cache["at"] = time.time()
+        return {"playlists": ytm_cache["library"]}
+    return ytm_call(load)
+
+
+@app.route("/api/ytmusic/search")
+def ytmusic_search():
+    return ytm_call(lambda: {"results": ytm.search(request.args.get("q", ""))})
+
+
+@app.route("/api/ytmusic/queue")
+def ytmusic_queue():
+    return ytm_call(lambda: {"items": ytm.queue()})
+
+
+@app.route("/api/ytmusic/queue/<int:index>", methods=["POST"])
+def ytmusic_queue_play(index):
+    def go():
+        ytm.play_queue(index)
+        return {}
+    return ytm_call(go)
 
 
 @sock.route("/ws")

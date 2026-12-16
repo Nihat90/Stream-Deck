@@ -71,6 +71,109 @@ ObjC.import('CoreGraphics');
 """
 
 
+# Ruft die interne YouTube-Music-Schnittstelle (youtubei) im angemeldeten Tab auf, so wie die
+# Seite selbst. Anmeldung per SAPISIDHASH aus dem Cookie, also nur im eigenen Browser moeglich.
+JS_API = """(function(){
+var cfg=window.ytcfg;if(!cfg||!cfg.get)return Promise.reject('YouTube Music ist noch nicht geladen');
+var o='https://music.youtube.com',ts=Math.floor(Date.now()/1000);
+var m=document.cookie.match(/(?:^|; )(?:SAPISID|__Secure-3PAPISID)=([^;]+)/);
+function hex(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return ('0'+x.toString(16)).slice(-2)}).join('')}
+var auth=m?crypto.subtle.digest('SHA-1',new TextEncoder().encode(ts+' '+m[1]+' '+o)).then(function(b){return 'SAPISIDHASH '+ts+'_'+hex(b)}):Promise.resolve('');
+return auth.then(function(a){
+ var h={'Content-Type':'application/json','X-Goog-AuthUser':String(cfg.get('SESSION_INDEX')||0),'X-Origin':o};
+ if(a){h.Authorization=a}
+ var body=%(body)s;body.context=cfg.get('INNERTUBE_CONTEXT');
+ return fetch('/youtubei/v1/%(endpoint)s?prettyPrint=false',{method:'POST',headers:h,body:JSON.stringify(body),credentials:'include'});
+}).then(function(r){if(!r.ok)throw 'YouTube Music antwortet mit Fehler '+r.status;return r.text()});
+})()"""
+
+# Warteschlange aus der Seite lesen (ohne die doppelten Video-/Audio-Gegenstuecke).
+JS_QUEUE = ("(function(){var out=[];var els=document.querySelectorAll('ytmusic-player-queue ytmusic-player-queue-item');"
+            "for(var i=0;i<els.length&&out.length<80;i++){var e=els[i];if(e.closest('#counterpart-renderer'))continue;"
+            "var t=e.querySelector('.song-title'),b=e.querySelector('.byline'),im=e.querySelector('img');"
+            "out.push({title:t?t.textContent.trim():'',artist:b?b.textContent.trim():'',image:im?im.src:'',"
+            "current:e.hasAttribute('selected')||e.getAttribute('play-button-state')==='playing'||"
+            "e.getAttribute('play-button-state')==='paused'})}return JSON.stringify(out)})()")
+JS_QUEUE_PLAY = ("(function(){var n=0,els=document.querySelectorAll('ytmusic-player-queue ytmusic-player-queue-item');"
+                 "for(var i=0;i<els.length;i++){var e=els[i];if(e.closest('#counterpart-renderer'))continue;"
+                 "if(n===%d){var c=e.querySelector('.song-info')||e;c.click();return 'ok'}n++}return 'missing'})()")
+
+
+def _walk(node, key, out, skip=("menu",)):
+    """Alle Werte unter `key` (rekursiv) sammeln, Kontextmenues auslassen."""
+    if isinstance(node, dict):
+        for k, v in node.items():
+            if k in skip:
+                continue
+            if k == key:
+                out.append(v)
+            else:
+                _walk(v, key, out, skip)
+    elif isinstance(node, list):
+        for v in node:
+            _walk(v, key, out, skip)
+    return out
+
+
+def _first(node, key, skip=("menu",)):
+    found = _walk(node, key, [], skip)
+    return found[0] if found else None
+
+
+def _runs(text):
+    return "".join(r.get("text", "") for r in (text or {}).get("runs", []))
+
+
+def _thumb(item):
+    th = _first(item, "thumbnails")
+    if not th:
+        return ""
+    url = th[-1].get("url", "")
+    return url if url.startswith("https://") else ""
+
+
+def play_url(item, skip=("menu",)):
+    """Abspielbare Adresse fuer ein Element aus der youtubei-Antwort (oder None)."""
+    we = _first(item, "watchEndpoint", skip)
+    if we and we.get("videoId"):
+        q = {"v": we["videoId"]}
+        if we.get("playlistId"):
+            q["list"] = we["playlistId"]
+        return "https://%s/watch?%s" % (HOST, urlencode(q))
+    wp = _first(item, "watchPlaylistEndpoint", skip)
+    if wp and wp.get("playlistId"):
+        return "https://%s/watch?%s" % (HOST, urlencode({"list": wp["playlistId"]}))
+    if we and we.get("playlistId"):
+        return "https://%s/watch?%s" % (HOST, urlencode({"list": we["playlistId"]}))
+    be = _first(item, "browseEndpoint", skip)
+    if be and str(be.get("browseId", "")).startswith("VL"):
+        return "https://%s/watch?%s" % (HOST, urlencode({"list": be["browseId"][2:]}))
+    return None
+
+
+def parse_items(data, limit=60):
+    """Playlists, Alben, Songs usw. aus einer youtubei-Antwort (browse oder search)."""
+    out, seen = [], set()
+    for kind in ("musicCardShelfRenderer", "musicTwoRowItemRenderer", "musicResponsiveListItemRenderer"):
+        for it in _walk(data, kind, []):
+            if kind == "musicResponsiveListItemRenderer":
+                cols = [_runs(c.get("musicResponsiveListItemFlexColumnRenderer", {}).get("text"))
+                        for c in it.get("flexColumns", [])]
+                title, sub = (cols[0] if cols else ""), " · ".join(c for c in cols[1:] if c)
+            else:
+                title, sub = _runs(it.get("title")), _runs(it.get("subtitle"))
+            # Beim Top-Ergebnis nicht die darunter gelisteten Songs nehmen
+            url = play_url(it, ("menu", "contents") if kind == "musicCardShelfRenderer" else ("menu",))
+            if not title or not url or url in seen:
+                continue
+            seen.add(url)
+            out.append({"title": title, "sub": sub, "image": _thumb(it), "url": url,
+                        "_order": 0 if kind == "musicCardShelfRenderer" else 1})
+    # Top-Ergebnis der Suche zuerst, sonst Reihenfolge der Antwort
+    out.sort(key=lambda x: x.pop("_order"))
+    return out[:limit]
+
+
 class NoTab(Exception):
     """Kein YouTube-Music-Tab offen."""
 
@@ -183,6 +286,53 @@ class YouTubeMusic:
                 self._last_browser = app
                 return out
         raise NoTab()
+
+    def run_js_async(self, promise_js, timeout=15):
+        """JavaScript, das ein Promise liefert: starten, dann das Ergebnis abholen.
+        (AppleScript wartet nicht auf Promises, darum in zwei Schritten.)"""
+        key = "__sd%d" % int(time.time() * 1000)
+        start = ("(function(){window.%s={d:0};Promise.resolve(%s).then("
+                 "function(r){window.%s={d:1,v:String(r)}},function(e){window.%s={d:1,e:String(e)}});return 'ok'})()"
+                 % (key, promise_js, key, key))
+        self.run_js(start)
+        poll = ("(function(){var x=window.%s;if(!x||!x.d)return 'WAIT';delete window.%s;"
+                "return x.e!==undefined?'ERR:'+x.e:'OK:'+x.v})()" % (key, key))
+        end = time.time() + timeout
+        while time.time() < end:
+            time.sleep(0.3)
+            r = self.run_js(poll, timeout=10)
+            if r.startswith("OK:"):
+                return r[3:]
+            if r.startswith("ERR:"):
+                raise RuntimeError(r[4:])
+        raise RuntimeError("YouTube Music antwortet nicht")
+
+    def api(self, endpoint, body):
+        js = JS_API % {"endpoint": endpoint, "body": json.dumps(body)}
+        return json.loads(self.run_js_async(js))
+
+    def library(self):
+        """Playlists aus der Mediathek (Lieblingssongs zuerst)."""
+        items = parse_items(self.api("browse", {"browseId": "FEmusic_liked_playlists"}), limit=100)
+        if not any("list=LM" in i["url"] for i in items):
+            items.insert(0, {"title": "Mag ich", "sub": "Deine Lieblingssongs", "image": "", "url": DEFAULT_URL})
+        return items
+
+    def search(self, query):
+        q = (query or "").strip()
+        if not q:
+            return []
+        return parse_items(self.api("search", {"query": q[:200]}))
+
+    def queue(self):
+        try:
+            return json.loads(self.run_js(JS_QUEUE) or "[]")
+        except ValueError:
+            return []
+
+    def play_queue(self, index):
+        if self.run_js(JS_QUEUE_PLAY % int(index)) != "ok":
+            raise RuntimeError("Titel nicht mehr in der Warteschlange")
 
     def _navigate_existing(self, url):
         for app, kind in self.installed():

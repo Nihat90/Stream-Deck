@@ -120,6 +120,8 @@ Jede Kachel kann unter **Größe** auf Normal (1x1), Breit (2x1), Hoch (1x2) ode
 
 Die Kachel **YouTube Music** (Aktion „YouTube Music abspielen“) öffnet YouTube Music im Browser des Mac und startet die Musik direkt. Ist schon ein YouTube-Music-Tab offen, wird er wiederverwendet. Als Wert passt ein Link aus YouTube Music (**Teilen → Link kopieren**) zu einer Playlist, einem Album, Mix oder Song. Leer gelassen spielt sie deine Lieblingssongs („Mag ich“). Spotify wird dabei angehalten.
 
+**YouTube-Music-Seite auf dem iPad:** Oben gibt es den Tab **YouTube Music**. Er zeigt Cover, Titel und Fortschritt mit Zurück/Play/Weiter, dazu drei Listen: **Warteschlange** (antippen springt zu dem Song), **Playlists** aus deiner Mediathek und **Suche** nach Songs, Künstlern, Alben und Playlists. Die Musik läuft im Browser auf dem Mac, das iPad ist nur die Fernbedienung; am Mac musst du nichts anfassen. Ist am Mac kein YouTube-Music-Tab offen, startet ein Tipp auf „Lieblingssongs abspielen“ ihn. Playlists und Suche brauchen die JavaScript-Erlaubnis unten und dass du im Browser bei YouTube Music angemeldet bist. Entfernst du die Seite unter **Konfiguration → Seiten**, kommt sie nicht wieder, du kannst sie dort aber neu hinzufügen.
+
 Danach steuern die normalen Kacheln **Play/Pause**, **Weiter** und **Zurück** YouTube Music, und **Läuft gerade** zeigt Titel und Interpret. Sobald Spotify wieder spielt, gehen sie an Spotify.
 
 Einmalig einrichten (im Browser, in dem du bei YouTube Music angemeldet bist):

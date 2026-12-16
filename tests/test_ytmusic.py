@@ -103,5 +103,91 @@ class TabTest(unittest.TestCase):
             make({}).control("lauter")
 
 
+def two_row(title, browse_id=None, play=None, menu_play=None):
+    it = {"title": {"runs": [{"text": title}]}, "subtitle": {"runs": [{"text": "Playlist"}, {"text": " • 12 Titel"}]},
+          "thumbnailRenderer": {"musicThumbnailRenderer": {"thumbnail": {"thumbnails": [
+              {"url": "https://lh3.googleusercontent.com/s"}, {"url": "https://lh3.googleusercontent.com/l"}]}}}}
+    if browse_id:
+        it["navigationEndpoint"] = {"browseEndpoint": {"browseId": browse_id}}
+    if menu_play:
+        it["menu"] = {"menuRenderer": {"items": [{"x": {"watchEndpoint": {"videoId": "radio", "playlistId": menu_play}}}]}}
+    if play:
+        it["thumbnailOverlay"] = {"musicItemThumbnailOverlayRenderer": {"content": {"musicPlayButtonRenderer": {
+            "playNavigationEndpoint": {"watchPlaylistEndpoint": {"playlistId": play}}}}}}
+    return {"musicTwoRowItemRenderer": it}
+
+
+def song_row(title, artist, video):
+    return {"musicResponsiveListItemRenderer": {
+        "overlay": {"musicItemThumbnailOverlayRenderer": {"content": {"musicPlayButtonRenderer": {
+            "playNavigationEndpoint": {"watchEndpoint": {"videoId": video}}}}}},
+        "flexColumns": [
+            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": title}]}}},
+            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Titel"}, {"text": " • "}, {"text": artist}]}}}]}}
+
+
+class ParseTest(unittest.TestCase):
+    def test_mediathek(self):
+        data = {"contents": {"grid": {"items": [
+            {"musicTwoRowItemRenderer": {"title": {"runs": [{"text": "Neue Playlist"}]},
+                                         "navigationEndpoint": {"createPlaylistEndpoint": {}}}},
+            two_row("Mag ich", browse_id="VLLM", menu_play="RDxyz"),
+            two_row("Chill", browse_id="VLPLchill", play="PLchill")]}}}
+        items = ytmusic.parse_items(data)
+        self.assertEqual([i["title"] for i in items], ["Mag ich", "Chill"])
+        self.assertEqual(items[0]["url"], "https://music.youtube.com/watch?list=LM")  # Menue (Radio) ignoriert
+        self.assertEqual(items[1]["url"], "https://music.youtube.com/watch?list=PLchill")
+        self.assertEqual(items[1]["image"], "https://lh3.googleusercontent.com/l")
+        self.assertEqual(items[1]["sub"], "Playlist • 12 Titel")
+
+    def test_suche_top_ergebnis_zuerst(self):
+        card = {"musicCardShelfRenderer": {
+            "title": {"runs": [{"text": "Tarkan"}]}, "subtitle": {"runs": [{"text": "Künstler"}]},
+            "buttons": [{"b": {"watchPlaylistEndpoint": {"playlistId": "RDEMtarkan"}}}],
+            "contents": [song_row("Şımarık", "Tarkan", "vid1")]}}
+        data = {"sections": [{"shelf": {"contents": [song_row("Kuzu Kuzu", "Tarkan", "vid2")]}}, card]}
+        items = ytmusic.parse_items(data)
+        self.assertEqual(items[0]["title"], "Tarkan")
+        self.assertEqual(items[0]["url"], "https://music.youtube.com/watch?list=RDEMtarkan")
+        self.assertEqual({i["url"] for i in items[1:]},
+                         {"https://music.youtube.com/watch?v=vid1", "https://music.youtube.com/watch?v=vid2"})
+        self.assertEqual(items[1]["sub"] if items[1]["title"] == "Kuzu Kuzu" else items[2]["sub"], "Titel • Tarkan")
+
+
+class AsyncTest(unittest.TestCase):
+    def test_promise_ergebnis_wird_abgeholt(self):
+        y = make({})
+        calls = []
+
+        def fake(js, timeout=5):
+            calls.append(js)
+            if len(calls) == 1:
+                return "ok"
+            return "WAIT" if len(calls) == 2 else 'OK:{"a":1}'
+        y.run_js = fake
+        ytmusic.time.sleep = lambda s: None
+        try:
+            self.assertEqual(y.api("browse", {"browseId": "x"}), {"a": 1})
+        finally:
+            ytmusic.time.sleep = __import__("time").sleep
+        self.assertIn("/youtubei/v1/browse", calls[0])
+        self.assertIn('"browseId": "x"', calls[0])
+
+    def test_fehler_im_promise(self):
+        y = make({})
+        y.run_js = lambda js, timeout=5: "ok" if "Promise.resolve" in js else "ERR:YouTube Music antwortet mit Fehler 401"
+        ytmusic.time.sleep = lambda s: None
+        try:
+            with self.assertRaises(RuntimeError):
+                y.api("search", {"query": "a"})
+        finally:
+            ytmusic.time.sleep = __import__("time").sleep
+
+    def test_mediathek_ergaenzt_lieblingssongs(self):
+        y = make({})
+        y.api = lambda ep, body: {"items": [two_row("Chill", browse_id="VLPLchill")]}
+        self.assertEqual(y.library()[0]["url"], ytmusic.DEFAULT_URL)
+
+
 if __name__ == "__main__":
     unittest.main()

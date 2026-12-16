@@ -1,6 +1,6 @@
 /* iPad Stream Deck: Anbindung an den Mac-Server (ES5, laeuft auf iOS 12 Safari).
    index.html ruft window.SD_BACKEND(api) auf und bekommt ein Objekt mit
-   loadConfig, saveConfig, listPhotos, listAlbums, spotify*, run zurueck.
+   loadConfig, saveConfig, listPhotos, listAlbums, spotify*, ytm*, run zurueck.
    Echtzeit ueber WebSocket, bei Problemen automatisch Polling per XHR. */
 (function () {
   'use strict';
@@ -147,10 +147,34 @@
           cb(err ? 'Mac nicht erreichbar' : (d && d.ok ? '' : ((d && d.error) || 'Fehler')));
         });
       },
+      /* YouTube Music: liest Playlists, Suche und Warteschlange aus dem Browser-Tab auf dem Mac */
+      ytmLibrary: function (force, cb) {
+        xhr('GET', '/api/ytmusic/library' + (force ? '?refresh=1' : ''), undefined, function (err, d) {
+          if (err || !d) { cb([], 'Mac nicht erreichbar'); return; }
+          cb(d.playlists || [], d.ok ? '' : (d.error || 'Fehler'), !!d.notab);
+        });
+      },
+      ytmSearch: function (q, cb) {
+        xhr('GET', '/api/ytmusic/search?q=' + encodeURIComponent(q), undefined, function (err, d) {
+          if (err || !d) { cb([], 'Mac nicht erreichbar'); return; }
+          cb(d.results || [], d.ok ? '' : (d.error || 'Fehler'), !!d.notab);
+        });
+      },
+      ytmQueue: function (cb) {
+        xhr('GET', '/api/ytmusic/queue', undefined, function (err, d) {
+          if (err || !d) { cb([], 'Mac nicht erreichbar'); return; }
+          cb(d.items || [], d.ok ? '' : (d.error || 'Fehler'), !!d.notab);
+        });
+      },
+      ytmQueuePlay: function (i, cb) {
+        xhr('POST', '/api/ytmusic/queue/' + i, {}, function (err, d) {
+          cb(err || !d ? 'Mac nicht erreichbar' : (d.ok ? '' : (d.error || 'Fehler')));
+        });
+      },
       run: function (action, label) {
         if (!action || !action.type) { return; }
         /* Lautstaerke/Medien sieht man an den Live-Kacheln, dafuer keine Meldung */
-        var quiet = action.type === 'volume' || action.type === 'media' || action.type === 'spotify_play';
+        var quiet = action.type === 'volume' || action.type === 'media' || action.type === 'spotify_play' || action.type === 'ytmusic';
         if (ws && wsOk) {
           var id = ++seq;
           pending[id] = { label: label, quiet: quiet, timer: setTimeout(function () { delete pending[id]; showResult(null, label); }, 15000) };

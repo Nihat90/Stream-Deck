@@ -165,6 +165,23 @@ textarea.inp{height:auto;padding:10px 12px;font-family:Menlo,Courier,monospace;f
 .pl-sub{font-size:12px;color:#7d8391;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sp-msg{padding:30px 10px;text-align:center;color:#a9afbc}
 .sp-msg .btn{margin:16px 0 0}
+.yt .sp-b.big{background:#ff0033;color:#fff}
+.yt .sp-bar i{background:#ff0033}
+.yt .btn.pri{background:#ff0033}
+.yt-tabs{height:44px;white-space:nowrap;overflow:hidden}
+.yt-tabs span{display:inline-block;height:36px;line-height:36px;padding:0 14px;margin:4px 6px 0 0;border-radius:18px;background:#262a35;color:#c9ced8;font-size:15px;font-weight:600;cursor:pointer}
+.yt-tabs span.act{background:#ff0033;color:#fff}
+.yt-tabs .btn{float:right;margin:2px 0 0;height:38px;line-height:38px}
+.yt-row{height:62px;padding:7px 8px;border-radius:10px;overflow:hidden;cursor:pointer}
+.yt-row.cur{background:#2d1a20}
+.yt-row.down{background:#262a35}
+.yt-th{float:left;width:48px;height:48px;margin-right:12px;border-radius:6px;background:#262a35 center/cover no-repeat}
+.yt-t{font-size:15px;font-weight:600;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.yt-row.cur .yt-t{color:#ff5c7a}
+.yt-s{font-size:13px;line-height:20px;color:#7d8391;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.yt-q{margin:6px 0 8px}
+.yt-q .inp{width:72%;float:left;margin:0}
+.yt-q .btn{width:26%;float:right;margin:0;text-align:center;padding:0;height:44px;line-height:44px}
 .foot{text-align:center;font-size:13px;color:#5f6573;padding:6px 12px 18px}
 </style>
 <!-- Echtes Backend vom Mac (Flask liefert backend.js). Fehlt die Datei, bleibt alles Simulation. -->
@@ -198,8 +215,9 @@ textarea.inp{height:auto;padding:10px 12px;font-family:Menlo,Courier,monospace;f
 var STORE_KEY = 'streamdeck.config.v1';
 var DEFAULT_CONFIG = {
   version: 1,
-  settings: { columns: 5, columnsPortrait: 4, sleepMinutes: 5 },
-  pages: [{ id: 'main', title: 'Start', kind: 'tiles' }, { id: 'spotify', title: 'Spotify', kind: 'spotify' }],
+  settings: { columns: 5, columnsPortrait: 4, sleepMinutes: 5, ytmPage: true },
+  pages: [{ id: 'main', title: 'Start', kind: 'tiles' }, { id: 'spotify', title: 'Spotify', kind: 'spotify' },
+    { id: 'ytmusic', title: 'YouTube Music', kind: 'ytmusic' }],
   tiles: [
     { id: 't1',  kind: 'info',   label: 'Uhrzeit',      icon: 'clock',    color: '#2b2f3a', source: 'clock' },
     { id: 't2',  kind: 'info',   label: 'CPU',          icon: 'cpu',      color: '#3a86ff', source: 'cpu' },
@@ -421,6 +439,23 @@ var Backend = {
     cb(list, '');
   },
   spotifyConnect: function (cb) { cb(''); },
+  /* YouTube Music (Live: /api/ytmusic/...) ; hier Beispieldaten */
+  ytmLibrary: function (force, cb) {
+    var names = ['Mag ich', 'Supermix', 'Deutschrap', 'Türkische Klassiker', 'Chill', 'Auto'], list = [];
+    for (var i = 0; i < names.length; i++) { list.push({ title: names[i], sub: 'Playlist', image: SAMPLE_PHOTOS[i % SAMPLE_PHOTOS.length], url: 'https://music.youtube.com/watch?list=demo' + i }); }
+    cb(list, '', false);
+  },
+  ytmSearch: function (q, cb) {
+    var list = [];
+    for (var i = 0; i < 6; i++) { list.push({ title: q + ' ' + (i + 1), sub: (i ? 'Titel' : 'Top-Ergebnis') + ' · Vorschau', image: SAMPLE_PHOTOS[i % SAMPLE_PHOTOS.length], url: 'https://music.youtube.com/watch?v=demo' + i }); }
+    cb(list, '', false);
+  },
+  ytmQueue: function (cb) {
+    var list = [];
+    for (var i = 0; i < SONGS.length; i++) { list.push({ title: SONGS[i].title, artist: SONGS[i].artist, image: SAMPLE_PHOTOS[i % SAMPLE_PHOTOS.length], current: i === mac.song }); }
+    cb(list, '', false);
+  },
+  ytmQueuePlay: function (i, cb) { mac.song = i % SONGS.length; mac.pos = 0; mac.playing = true; updateLive(); cb(''); },
   run: function (action, label) {
     simulate(action);
     toast(label, 'Würde auf dem Mac ausführen:', macCommand(action));
@@ -455,16 +490,25 @@ var tileSize = 150;
    (fehlt page, liegt die Kachel auf der ersten Kachelseite). Weitere Seitenarten kommen in PAGE_KINDS. */
 var PAGE_KINDS = {
   tiles: { label: 'Kacheln' },
-  spotify: { label: 'Spotify', hidden: function () { return !(spotify.status && spotify.status.configured); } }
+  spotify: { label: 'Spotify', hidden: function () { return !(spotify.status && spotify.status.configured); } },
+  ytmusic: { label: 'YouTube Music' }
 };
 var curPage = 0;
 var spotify = { status: null, list: null, error: '', loading: false };
+/* YouTube Music: Daten kommen aus dem Browser-Tab auf dem Mac */
+var ytm = { tab: 'queue', queue: null, list: null, results: null, q: '', error: '', notab: false, loading: false, searching: false };
 function normConfig(c) {
   if (!c.settings) { c.settings = { columns: 5, columnsPortrait: 4 }; }
   if (c.settings.sleepMinutes === undefined) { c.settings.sleepMinutes = 5; }
+  if (!c.settings.ytmPage && c.pages && c.pages.length) {
+    /* Einmalig die YouTube-Music-Seite ergaenzen; wer sie entfernt, bekommt sie nicht wieder */
+    c.pages.push({ id: 'ytmusic', title: 'YouTube Music', kind: 'ytmusic' }); c.settings.ytmPage = true;
+  }
   if (!c.pages || !c.pages.length) {
     /* Alte config.json ohne Seiten: Startseite plus Spotify-Seite */
-    c.pages = [{ id: 'main', title: 'Start', kind: 'tiles' }, { id: 'spotify', title: 'Spotify', kind: 'spotify' }];
+    c.pages = [{ id: 'main', title: 'Start', kind: 'tiles' }, { id: 'spotify', title: 'Spotify', kind: 'spotify' },
+      { id: 'ytmusic', title: 'YouTube Music', kind: 'ytmusic' }];
+    c.settings.ytmPage = true;
   }
   return c;
 }
@@ -590,7 +634,7 @@ function render() {
   if (pg.kind !== 'tiles') {
     $('grid').style.display = 'none'; $('grid').innerHTML = '';
     addClass($('spot'), 'on');
-    renderSpotify(w, h);
+    if (pg.kind === 'ytmusic') { renderYtm(w, h); } else { renderSpotify(w, h); }
     return;
   }
   $('grid').style.display = ''; rmClass($('spot'), 'on'); $('spot').innerHTML = '';
@@ -701,6 +745,7 @@ function spotifyTap(target) {
   var el = closestAttr(target, 'data-sp', $('spot'));
   if (!el) { return; }
   var a = el.getAttribute('data-sp');
+  if (a.charAt(0) === 'y') { ytmTap(a, el); return; }
   if (a === 'm:open') { Backend.run({ type: 'open_app', value: 'Spotify' }, 'Spotify'); return; }
   if (a.indexOf('m:') === 0) { Backend.run({ type: 'media', value: a.substr(2) }, 'Spotify'); return; }
   if (a.indexOf('p:') === 0) {
@@ -716,6 +761,133 @@ function spotifyTap(target) {
     });
   }
 }
+
+/* ---------- YouTube-Music-Seite ----------
+   Musik laeuft im Browser auf dem Mac; hier nur Fernbedienung: Song, Steuerung,
+   Warteschlange, Playlists aus der Mediathek und Suche. */
+function ytmRow(attr, img, title, sub, cur) {
+  return '<div class="yt-row' + (cur ? ' cur' : '') + '" data-sp="' + attr + '"><div class="yt-th"' +
+    (img ? ' style="background-image:url(&quot;' + esc(img) + '&quot;)"' : '') + '></div>' +
+    '<div class="yt-t">' + esc(title) + '</div><div class="yt-s">' + esc(sub) + '</div></div>';
+}
+function ytmListHtml(sideW) {
+  var h = [], i, list;
+  if (ytm.notab) {
+    return '<div class="sp-msg">Am Mac ist YouTube Music gerade nicht offen.<br>' +
+      '<span class="btn pri" data-sp="y:start">Lieblingssongs abspielen</span> <span class="btn ghost" data-sp="y:open">Nur öffnen</span></div>';
+  }
+  if (ytm.tab === 'search') {
+    h.push('<form class="yt-q cf" id="ytForm" action="#"><input class="inp" id="ytQ" type="search" placeholder="Song, Künstler, Album …" ' +
+      'autocapitalize="off" autocorrect="off" value="' + esc(ytm.q) + '"><span class="btn pri" data-sp="y:find">Suchen</span></form>');
+    if (ytm.searching) { h.push('<div class="sp-msg">Suche …</div>'); }
+    else if (ytm.error) { h.push('<div class="sp-msg">' + esc(ytm.error) + '</div>'); }
+    else if (ytm.results && !ytm.results.length) { h.push('<div class="sp-msg">Nichts gefunden.</div>'); }
+    else if (ytm.results) {
+      for (i = 0; i < ytm.results.length; i++) { list = ytm.results[i]; h.push(ytmRow('y:r:' + i, list.image, list.title, list.sub, false)); }
+    }
+    return h.join('');
+  }
+  if (ytm.error) { return '<div class="sp-msg">' + esc(ytm.error) + '<br><span class="btn" data-sp="y:reload">Erneut versuchen</span></div>'; }
+  if (ytm.tab === 'queue') {
+    if (!ytm.queue) { return '<div class="sp-msg">Warteschlange wird geladen …</div>'; }
+    if (!ytm.queue.length) { return '<div class="sp-msg">Die Warteschlange ist leer. Wähle eine Playlist oder suche einen Song.</div>'; }
+    for (i = 0; i < ytm.queue.length; i++) { list = ytm.queue[i]; h.push(ytmRow('y:q:' + i, list.image, list.title, list.artist, list.current)); }
+    return h.join('');
+  }
+  if (!ytm.list) { return '<div class="sp-msg">Playlists werden geladen …</div>'; }
+  if (!ytm.list.length) { return '<div class="sp-msg">Keine Playlists gefunden. Bist du im Browser auf dem Mac bei YouTube Music angemeldet?</div>'; }
+  var pc = sideW >= 600 ? 4 : 3, pw = Math.floor((sideW - 20) / pc);
+  h.push('<div class="cf">');
+  for (i = 0; i < ytm.list.length; i++) {
+    list = ytm.list[i];
+    h.push('<div class="pl" style="width:' + pw + 'px" data-sp="y:p:' + i + '"><div class="pl-img"' +
+      (list.image ? ' style="background-image:url(&quot;' + esc(list.image) + '&quot;)">' : '>' + svg('music')) + '</div>' +
+      '<div class="pl-name">' + esc(list.title) + '</div><div class="pl-sub">' + esc(list.sub) + '</div></div>');
+  }
+  h.push('</div>');
+  return h.join('');
+}
+function ytmPaintList() {
+  var el = $('ytList');
+  if (el) { el.innerHTML = ytmListHtml(parseInt(el.getAttribute('data-w'), 10) || 600); }
+}
+function ytmDone(err, notab) { ytm.loading = false; ytm.notab = !!notab; ytm.error = notab ? '' : (err || ''); }
+function ytmLoad(force) {
+  if (ytm.loading || ytm.tab === 'search') { return; }
+  ytm.loading = true;
+  if (ytm.tab === 'queue') {
+    Backend.ytmQueue(function (list, err, notab) { ytmDone(err, notab); ytm.queue = err ? ytm.queue : list; ytmPaintList(); });
+  } else {
+    Backend.ytmLibrary(force, function (list, err, notab) { ytmDone(err, notab); ytm.list = err ? ytm.list : list; ytmPaintList(); });
+  }
+}
+function ytmSearch() {
+  var q = $('ytQ') ? $('ytQ').value.replace(/^\s+|\s+$/g, '') : '';
+  if (!q) { return; }
+  if ($('ytQ')) { $('ytQ').blur(); }
+  ytm.q = q; ytm.searching = true; ytm.error = ''; ytmPaintList();
+  Backend.ytmSearch(q, function (list, err, notab) {
+    ytm.searching = false; ytm.notab = !!notab; ytm.error = notab ? '' : (err || ''); ytm.results = list; ytmPaintList();
+  });
+}
+function renderYtm(w, h) {
+  var land = w > h && w >= 700, html = [];
+  var avail = h - 60 - 24;
+  var nowW = land ? Math.min(380, Math.floor((w - 24) * 0.38)) : w - 24;
+  var sideW = land ? w - 24 - nowW : w - 24;
+  var art = land ? nowW - 12 - 34 : Math.min(150, Math.floor(w * 0.22));
+  html.push('<div class="yt"><div class="sp-now" style="width:' + nowW + 'px"><div class="sp-card cf">');
+  html.push('<div class="sp-art" data-live="art" style="' + (land ? '' : 'float:left;margin-right:16px;') + 'width:' + art + 'px;height:' + art + 'px"></div>');
+  html.push('<div style="overflow:hidden"><div class="sp-title" data-live="song"></div><div class="sp-artist" data-live="artist"></div>' +
+    '<div class="sp-bar"><i data-live="songbar"></i></div><div class="sp-times"><span data-live="slen"></span><b data-live="spos" style="font-weight:400"></b></div>' +
+    '<div class="sp-ctl">' +
+    '<span class="sp-b" data-sp="m:previous">' + svg('prev') + '</span>' +
+    '<span class="sp-b big" data-sp="m:playpause" data-live="ppicon"></span>' +
+    '<span class="sp-b" data-sp="m:next">' + svg('next') + '</span>' +
+    '</div></div></div></div>');
+  var listH = land ? avail - 44 - 12 : avail - (art + 34 + 12) - 44 - 12;
+  var tabs = [['queue', 'Warteschlange'], ['lib', 'Playlists'], ['search', 'Suche']], t = [], i;
+  for (i = 0; i < tabs.length; i++) { t.push('<span data-sp="y:tab:' + tabs[i][0] + '"' + (ytm.tab === tabs[i][0] ? ' class="act"' : '') + '>' + tabs[i][1] + '</span>'); }
+  html.push('<div class="sp-side" style="width:' + sideW + 'px"><div class="yt-tabs">' + t.join('') +
+    (ytm.tab === 'lib' ? '<span class="btn ghost" data-sp="y:reload">Neu laden</span>' : '') + '</div>');
+  html.push('<div class="scroll" id="ytList" data-w="' + sideW + '" style="height:' + Math.max(200, listH) + 'px">' + ytmListHtml(sideW) + '</div></div></div>');
+  $('spot').innerHTML = html.join('');
+  liveStatus();
+  updateLive();
+  if ((ytm.tab === 'queue' && !ytm.queue) || (ytm.tab === 'lib' && !ytm.list) || ytm.notab) { setTimeout(function () { ytmLoad(false); }, 0); }
+}
+function ytmTap(a, el) {
+  var n = parseInt(a.substr(4), 10), it;
+  if (a.indexOf('y:tab:') === 0) { ytm.tab = a.substr(6); ytm.error = ''; render(); return; }
+  if (a === 'y:reload') { ytm.error = ''; if (ytm.tab === 'queue') { ytm.queue = null; } else { ytm.list = null; } ytmPaintList(); ytmLoad(true); return; }
+  if (a === 'y:find') { ytmSearch(); return; }
+  if (a === 'y:start' || a === 'y:open') {
+    Backend.run({ type: 'ytmusic', value: a === 'y:open' ? 'https://music.youtube.com/' : '' }, 'YouTube Music');
+    toast('YouTube Music', 'Wird auf dem Mac geöffnet …', '');
+    ytm.notab = false; ytm.queue = null; ytm.list = null;
+    setTimeout(function () { render(); }, 5000);
+    return;
+  }
+  if (a.indexOf('y:q:') === 0) {
+    Backend.ytmQueuePlay(n, function (err) { if (err) { toast('YouTube Music', err, ''); } setTimeout(function () { ytmLoad(false); }, 800); });
+    return;
+  }
+  it = a.indexOf('y:p:') === 0 ? ytm.list && ytm.list[n] : (a.indexOf('y:r:') === 0 ? ytm.results && ytm.results[n] : null);
+  if (it) {
+    Backend.run({ type: 'ytmusic', value: it.url }, it.title);
+    toast(it.title, 'Wird auf dem Mac abgespielt', '');
+    ytm.queue = null;
+    if (ytm.tab !== 'queue') { setTimeout(function () { ytm.tab = 'queue'; if (currentPage().kind === 'ytmusic') { render(); } }, 4000); }
+  }
+}
+/* Suche per Tastatur-Taste "Suchen" */
+$('spot').addEventListener('submit', function (e) { e.preventDefault(); ytmSearch(); }, false);
+/* Warteschlange alle 6 s auffrischen, solange sie sichtbar ist */
+var ytmLastTitle = '';
+setInterval(function () {
+  if (napOn || !config || currentPage().kind !== 'ytmusic' || ytm.tab !== 'queue') { return; }
+  if (ytm.notab || mac.title !== ytmLastTitle) { ytmLastTitle = mac.title; ytmLoad(false); }
+}, 6000);
 
 /* Live-Werte: nur Text tauschen, nichts neu aufbauen (schont alte iPads) */
 function setLive(key, fn) {
@@ -808,7 +980,10 @@ function onTap(root, handler) {
   root.addEventListener('touchend', function (e) {
     lastTouch = new Date().getTime();
     if (downEl) { rmClass(downEl, 'down'); }
-    if (!moved) { e.preventDefault(); handler(e.target); }
+    if (!moved) {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') { return; } /* Tastatur zulassen */
+      e.preventDefault(); handler(e.target);
+    }
   }, false);
   root.addEventListener('touchcancel', function () { if (downEl) { rmClass(downEl, 'down'); } }, false);
   root.addEventListener('click', function (e) {
@@ -1109,7 +1284,8 @@ $('sheet').addEventListener('click', function (e) {
     } catch (err) { $('jsonErr').textContent = 'Das ist kein gültiges JSON mit "tiles": ' + err.message; }
     return;
   }
-  if (act === 'pgadd' || act === 'pgspot' || act === 'pgdel') {
+  if (act === 'pgadd' || act === 'pgspot' || act === 'pgytm' || act === 'pgdel') {
+    if (act === 'pgytm') { config.pages.push({ id: 'ytmusic', title: 'YouTube Music', kind: 'ytmusic' }); }
     if (act === 'pgadd') { config.pages.push({ id: 'p' + new Date().getTime(), title: 'Seite ' + (config.pages.length + 1), kind: 'tiles' }); }
     if (act === 'pgspot') { config.pages.push({ id: 'spotify', title: 'Spotify', kind: 'spotify' }); }
     if (act === 'pgdel') {
@@ -1157,10 +1333,11 @@ function openConfig() {
   openSheet(h.join(''));
 }
 function pagesEditor() {
-  var h = [], i, hasSpotify = false, st = spotify.status || {};
+  var h = [], i, hasSpotify = false, hasYtm = false, st = spotify.status || {};
   for (i = 0; i < config.pages.length; i++) {
     var pg = config.pages[i], n = 0, k;
     if (pg.kind === 'spotify') { hasSpotify = true; }
+    if (pg.kind === 'ytmusic') { hasYtm = true; }
     for (k = 0; k < config.tiles.length; k++) { if (pageOf(config.tiles[k]) === pg.id) { n++; } }
     h.push('<div class="cf" style="margin-bottom:8px"><div class="half"><input class="inp" id="pgName' + i + '" maxlength="16" value="' + esc(pg.title) + '"></div>' +
       '<div class="half" style="line-height:44px;color:#9aa0ad;font-size:14px">' +
@@ -1169,7 +1346,8 @@ function pagesEditor() {
       (i > 0 ? '<button class="btn red right" style="margin:2px 0 0" data-do="pgdel" data-pg="' + i + '">Entfernen</button>' : '') + '</div></div>');
   }
   h.push('<div class="row cf" style="margin-top:4px"><button class="btn ghost" data-do="pgadd">Kachelseite hinzufügen</button>' +
-    (hasSpotify ? '' : '<button class="btn ghost" data-do="pgspot">Spotify-Seite hinzufügen</button>') + '</div>');
+    (hasSpotify ? '' : '<button class="btn ghost" data-do="pgspot">Spotify-Seite hinzufügen</button>') +
+    (hasYtm ? '' : '<button class="btn ghost" data-do="pgytm">YouTube-Music-Seite hinzufügen</button>') + '</div>');
   h.push('<p class="hint">Zwischen Seiten wechselst du mit den Tabs oben oder durch Wischen. Kacheln einer entfernten Seite wandern auf die erste Seite.</p>');
   return h.join('');
 }

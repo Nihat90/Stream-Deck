@@ -164,6 +164,7 @@ def run_action(action):
             osascript('tell application "Spotify" to ' + cmd)
     elif t == "spotify_play":
         ytm.pause_quietly()
+        music_output()
         osascript('tell application "Spotify" to play track ' + as_str(spotify_uri(v)), timeout=15)
         with lock:
             state["source"] = "spotify"
@@ -173,6 +174,7 @@ def run_action(action):
             osascript('if application "Spotify" is running then tell application "Spotify" to pause')
         except Exception:  # noqa: BLE001
             pass
+        music_output()
         ytm.play(v)
         with lock:
             state["source"] = "ytmusic"
@@ -189,6 +191,27 @@ def run_action(action):
     else:
         raise ValueError("Unbekannte Aktion: %s" % t)
     poll_state()  # Anzeige sofort aktualisieren
+
+
+def music_output():
+    """Musik automatisch auf die Soundbar legen (Einstellung settings.musicOutput:
+    "auto" = Standard, "off" = nicht umschalten). Laeuft im Hintergrund, weil das
+    Verbinden per Bluetooth einige Sekunden dauern kann; der Ton wandert dann mit."""
+    mode = (load_config().get("settings") or {}).get("musicOutput", "auto")
+    if mode == "off":
+        return
+
+    def switch():
+        try:
+            if "soundbar" in audio.current().lower():
+                return
+            name = audio.set("Soundbar")
+            with lock:
+                state["output"] = name
+            log("Ton auf", name)
+        except Exception as e:  # noqa: BLE001 - Musik laeuft dann eben am Mac
+            log("Soundbar:", e)
+    threading.Thread(target=switch, daemon=True).start()
 
 
 def spotify_uri(v):

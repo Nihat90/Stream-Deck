@@ -145,6 +145,8 @@ Einmalig einrichten:
 
 Die HW-Q60T hat kein WLAN und kein AirPlay, deshalb läuft das über Bluetooth. Läuft der Fernseher per HDMI an der Soundbar, wechselt sie beim Verbinden auf BT; zurück zum Fernseher geht es mit **Source** an der Soundbar.
 
+**Automatisch auf die Soundbar:** Startest du YouTube Music oder eine Spotify-Playlist vom iPad, schaltet der Mac den Ton selbst auf die Soundbar (und verbindet sie per Bluetooth, falls nötig). Abschalten unter **Konfiguration → Musik automatisch auf die Soundbar**. Auf der YouTube-Music-Seite zeigt der Knopf unter der Steuerung, wo der Ton gerade läuft; antippen wechselt zwischen Soundbar und MacBook.
+
 ## Ruhemodus
 
 Nach einer Weile ohne Berührung wird das iPad schwarz und zeigt nur eine gedimmte Uhr. Ein Tipp holt die Kacheln zurück, ohne eine Kachel auszulösen. Die Zeit stellst du unter **Konfiguration → Ruhemodus** ein (Standard 5 Minuten, oder **Aus**). Beim Bearbeiten, in Dialogen und in der Diashow bleibt der Bildschirm an.

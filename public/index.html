@@ -180,6 +180,10 @@ textarea.inp{height:auto;padding:10px 12px;font-family:Menlo,Courier,monospace;f
 .yt-row.cur .yt-t{color:#ff5c7a}
 .yt-s{font-size:13px;line-height:20px;color:#7d8391;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .yt-q{margin:6px 0 8px}
+.yt-out{margin-top:12px;height:40px;line-height:40px;border-radius:20px;background:#262a35;color:#c9ced8;font-size:14px;text-align:center;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 14px;cursor:pointer}
+.yt-out svg{width:20px;height:20px;vertical-align:-5px;margin-right:8px}
+.yt-out.down{opacity:.6}
 .yt-q .inp{width:72%;float:left;margin:0}
 .yt-q .btn{width:26%;float:right;margin:0;text-align:center;padding:0;height:44px;line-height:44px}
 .foot{text-align:center;font-size:13px;color:#5f6573;padding:6px 12px 18px}
@@ -208,6 +212,16 @@ textarea.inp{height:auto;padding:10px 12px;font-family:Menlo,Courier,monospace;f
 <div class="toast" id="toast"><b id="tT"></b><span id="tS"></span><code class="cmd" id="tC"></code></div>
 
 <script>
+/* Fehler sichtbar machen: auf dem alten iPad gibt es keine Konsole */
+window.onerror = function (msg, src, line) {
+  var t = document.getElementById('toast');
+  if (t) {
+    document.getElementById('tT').textContent = 'Fehler in der Seite';
+    document.getElementById('tS').textContent = String(msg);
+    document.getElementById('tC').textContent = String(src || '').split('/').pop() + ':' + line;
+    t.className = 'toast show';
+  }
+};
 (function () {
 'use strict';
 
@@ -844,7 +858,7 @@ function renderYtm(w, h) {
     '<span class="sp-b" data-sp="m:previous">' + svg('prev') + '</span>' +
     '<span class="sp-b big" data-sp="m:playpause" data-live="ppicon"></span>' +
     '<span class="sp-b" data-sp="m:next">' + svg('next') + '</span>' +
-    '</div></div></div></div>');
+    '</div><div class="yt-out" data-sp="y:out">' + svg('speaker') + '<span data-live="output"></span></div></div></div></div>');
   var listH = land ? avail - 44 - 12 : avail - (art + 34 + 12) - 44 - 12;
   var tabs = [['queue', 'Warteschlange'], ['lib', 'Playlists'], ['search', 'Suche']], t = [], i;
   for (i = 0; i < tabs.length; i++) { t.push('<span data-sp="y:tab:' + tabs[i][0] + '"' + (ytm.tab === tabs[i][0] ? ' class="act"' : '') + '>' + tabs[i][1] + '</span>'); }
@@ -861,6 +875,7 @@ function ytmTap(a, el) {
   if (a.indexOf('y:tab:') === 0) { ytm.tab = a.substr(6); ytm.error = ''; render(); return; }
   if (a === 'y:reload') { ytm.error = ''; if (ytm.tab === 'queue') { ytm.queue = null; } else { ytm.list = null; } ytmPaintList(); ytmLoad(true); return; }
   if (a === 'y:find') { ytmSearch(); return; }
+  if (a === 'y:out') { Backend.run({ type: 'audio_output', value: 'Soundbar|MacBook' }, 'Tonausgang'); return; }
   if (a === 'y:start' || a === 'y:open') {
     Backend.run({ type: 'ytmusic', value: a === 'y:open' ? 'https://music.youtube.com/' : '' }, 'YouTube Music');
     toast('YouTube Music', 'Wird auf dem Mac geöffnet …', '');
@@ -927,6 +942,7 @@ function updateLive() {
       el.style.backgroundImage = u ? 'url("' + u + '")' : '';
     }
   });
+  setLive('output', function (el) { el.textContent = mac.output ? 'Ton: ' + mac.output : (window.SD_LIVE ? 'Ton: Mac (Soundbar-Tools fehlen?)' : 'Ton: Soundbar'); });
   setLive('spos', function (el) { el.textContent = fmtTime(mac.pos); });
   setLive('slen', function (el) { el.textContent = fmtTime(s.len); });
   setLive('shuf', function (el) { el.className = 'sp-b small' + (mac.shuffle ? ' act' : ''); });
@@ -1327,7 +1343,9 @@ function openConfig() {
   h.push('<label class="lab" for="fNap">Ruhemodus</label><select class="inp" id="fNap">' + napOpts(config.settings.sleepMinutes) + '</select>');
   h.push('<p class="hint">Nach dieser Zeit ohne Berührung wird der Bildschirm schwarz und zeigt nur die Uhr. Ein Tipp holt die Kacheln zurück, ohne etwas auszulösen.</p>');
   h.push('<span class="lab">Seiten</span>' + pagesEditor());
-  h.push('<p class="hint">Dieses Gerät: ' + esc(iosVersion()) + '</p>');
+  h.push('<label class="lab" for="fMusOut">Musik automatisch auf die Soundbar</label><select class="inp" id="fMusOut">' +
+    opts([{ id: 'auto', label: 'Ja, beim Abspielen umschalten' }, { id: 'off', label: 'Nein, Tonausgang nicht ändern' }], config.settings.musicOutput || 'auto') + '</select>');
+  h.push('<p class="hint">Dieses Gerät: ' + esc(iosVersion()) + ' · Version: ' + esc(mac.build || 'Vorschau') + '</p>');
   h.push('<div class="row cf"><button class="btn ghost" data-do="select">Alles markieren</button><button class="btn red" data-do="reset">Zurücksetzen</button>');
   h.push('<span class="right"><button class="btn ghost" data-do="close">Schließen</button><button class="btn pri" data-do="apply">Übernehmen</button></span></div>');
   openSheet(h.join(''));
@@ -1366,6 +1384,12 @@ $('sheet').addEventListener('change', function (e) {
   if (m && config.pages[+m[1]]) {
     config.pages[+m[1]].title = e.target.value || 'Seite';
     Backend.saveConfig(config); render();
+    $('fJson').value = JSON.stringify(config, null, 2);
+    return;
+  }
+  if (e.target.id === 'fMusOut') {
+    config.settings.musicOutput = e.target.value;
+    Backend.saveConfig(config);
     $('fJson').value = JSON.stringify(config, null, 2);
     return;
   }

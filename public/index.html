@@ -590,6 +590,8 @@ var Backend = {
     for (var i = 0; i < SONGS.length; i++) { list.push({ title: SONGS[i].title, artist: SONGS[i].artist, image: SAMPLE_PHOTOS[i % SAMPLE_PHOTOS.length], current: i === mac.song }); }
     cb(list, '', false);
   },
+  ytmPlayer: function (cb) { cb({ ok: true, player: true, chrome: true, running: true, loggedIn: true }); },
+  ytmLogin: function (cb) { cb(''); },
   ytmQueuePlay: function (i, cb) { mac.song = i % SONGS.length; mac.pos = 0; mac.playing = true; updateLive(); cb(''); },
   run: function (action, label) {
     simulate(action);
@@ -631,7 +633,7 @@ var PAGE_KINDS = {
 var curPage = 0;
 var spotify = { status: null, list: null, error: '', loading: false };
 /* YouTube Music: Daten kommen aus dem Browser-Tab auf dem Mac */
-var ytm = { tab: 'queue', queue: null, list: null, results: null, q: '', error: '', notab: false, loading: false, searching: false };
+var ytm = { pinfo: null, tab: 'queue', queue: null, list: null, results: null, q: '', error: '', notab: false, loading: false, searching: false };
 function normConfig(c) {
   if (!c.settings) { c.settings = { columns: 5, columnsPortrait: 4 }; }
   if (c.settings.sleepMinutes === undefined) { c.settings.sleepMinutes = 5; }
@@ -990,11 +992,19 @@ function ytmRow(attr, img, title, sub, cur) {
     (img ? ' style="background-image:url(&quot;' + esc(img) + '&quot;)"' : '') + '></div>' +
     '<div class="yt-t">' + esc(title) + '</div><div class="yt-s">' + esc(sub) + '</div></div>';
 }
+function ytmLoginBtn() {
+  var pi = ytm.pinfo;
+  if (!pi || !pi.player) { return ''; }
+  return '<br><span class="btn ghost" data-sp="y:login">' + (pi.loggedIn === false ? 'Im Player bei YouTube Music anmelden' : 'Anmeldung im Player') + '</span>';
+}
 function ytmListHtml(sideW) {
-  var h = [], i, list;
+  var h = [], i, list, pi = ytm.pinfo;
   if (ytm.notab) {
-    return '<div class="sp-msg">Am Mac ist YouTube Music gerade nicht offen.<br>' +
-      '<span class="btn pri" data-sp="y:start">Lieblingssongs abspielen</span> <span class="btn ghost" data-sp="y:open">Nur öffnen</span></div>';
+    return '<div class="sp-msg">' + (pi && pi.player ? 'Der YouTube-Music-Player auf dem Mac ist gerade nicht offen.' : 'Am Mac ist YouTube Music gerade nicht offen.') + '<br>' +
+      '<span class="btn pri" data-sp="y:start">Lieblingssongs abspielen</span> <span class="btn ghost" data-sp="y:open">Nur öffnen</span>' + ytmLoginBtn() + '</div>';
+  }
+  if (pi && pi.player && pi.loggedIn === false && ytm.tab !== 'queue') {
+    h.push('<div class="sp-msg">Im Player auf dem Mac bist du noch nicht bei YouTube Music angemeldet. Das ist nur einmal nötig: tippen, dann am Mac im geöffneten Fenster anmelden und es offen lassen.' + ytmLoginBtn() + '</div>');
   }
   if (ytm.tab === 'search') {
     h.push('<form class="yt-q cf" id="ytForm" action="#"><input class="inp" id="ytQ" type="search" placeholder="Song, Künstler, Album …" ' +
@@ -1007,15 +1017,15 @@ function ytmListHtml(sideW) {
     }
     return h.join('');
   }
-  if (ytm.error) { return '<div class="sp-msg">' + esc(ytm.error) + '<br><span class="btn" data-sp="y:reload">Erneut versuchen</span></div>'; }
+  if (ytm.error) { return h.join('') + '<div class="sp-msg">' + esc(ytm.error) + '<br><span class="btn" data-sp="y:reload">Erneut versuchen</span>' + ytmLoginBtn() + '</div>'; }
   if (ytm.tab === 'queue') {
     if (!ytm.queue) { return '<div class="sp-msg">Warteschlange wird geladen …</div>'; }
     if (!ytm.queue.length) { return '<div class="sp-msg">Die Warteschlange ist leer. Wähle eine Playlist oder suche einen Song.</div>'; }
     for (i = 0; i < ytm.queue.length; i++) { list = ytm.queue[i]; h.push(ytmRow('y:q:' + i, list.image, list.title, list.artist, list.current)); }
     return h.join('');
   }
-  if (!ytm.list) { return '<div class="sp-msg">Playlists werden geladen …</div>'; }
-  if (!ytm.list.length) { return '<div class="sp-msg">Keine Playlists gefunden. Bist du im Browser auf dem Mac bei YouTube Music angemeldet?</div>'; }
+  if (!ytm.list) { return h.join('') + '<div class="sp-msg">Playlists werden geladen …</div>'; }
+  if (!ytm.list.length) { return h.join('') + '<div class="sp-msg">Keine Playlists gefunden. Bist du auf dem Mac bei YouTube Music angemeldet?' + ytmLoginBtn() + '</div>'; }
   var pc = sideW >= 600 ? 4 : 3, pw = Math.floor((sideW - 20) / pc);
   h.push('<div class="cf">');
   for (i = 0; i < ytm.list.length; i++) {
@@ -1074,6 +1084,10 @@ function renderYtm(w, h) {
   $('spot').innerHTML = html.join('');
   liveStatus();
   updateLive();
+  if (!ytm.pinfo && Backend.ytmPlayer) {
+    ytm.pinfo = {};
+    Backend.ytmPlayer(function (d) { ytm.pinfo = d || {}; if (currentPage().kind === 'ytmusic') { ytmPaintList(); } });
+  }
   if ((ytm.tab === 'queue' && !ytm.queue) || (ytm.tab === 'lib' && !ytm.list) || ytm.notab) { setTimeout(function () { ytmLoad(false); }, 0); }
 }
 function ytmTap(a, el) {
@@ -1081,6 +1095,12 @@ function ytmTap(a, el) {
   if (a.indexOf('y:tab:') === 0) { ytm.tab = a.substr(6); ytm.error = ''; render(); return; }
   if (a === 'y:reload') { ytm.error = ''; if (ytm.tab === 'queue') { ytm.queue = null; } else { ytm.list = null; } ytmPaintList(); ytmLoad(true); return; }
   if (a === 'y:find') { ytmSearch(); return; }
+  if (a === 'y:login') {
+    toast('YouTube Music', 'Am Mac öffnet sich das Anmeldefenster des Players.', '');
+    Backend.ytmLogin(function (err) { if (err) { toast('YouTube Music', err, ''); } });
+    ytm.pinfo = null;
+    return;
+  }
   if (a === 'y:out') { Backend.run({ type: 'audio_output', value: 'Soundbar|MacBook' }, 'Tonausgang'); return; }
   if (a === 'y:start' || a === 'y:open') {
     Backend.run({ type: 'ytmusic', value: a === 'y:open' ? 'https://music.youtube.com/' : '' }, 'YouTube Music');
@@ -1602,6 +1622,8 @@ function openConfig() {
   h.push('<label class="lab" for="fNap">Ruhemodus</label><select class="inp" id="fNap">' + napOpts(config.settings.sleepMinutes) + '</select>');
   h.push('<p class="hint">Nach dieser Zeit ohne Berührung wird der Bildschirm schwarz und zeigt nur die Uhr. Ein Tipp holt die Kacheln zurück, ohne etwas auszulösen.</p>');
   h.push('<span class="lab">Seiten</span>' + pagesEditor());
+  h.push('<label class="lab" for="fYtmPl">YouTube Music abspielen in</label><select class="inp" id="fYtmPl">' +
+    opts([{ id: 'auto', label: 'Eigenem Player (spielt auch bei gesperrtem Mac)' }, { id: 'browser', label: 'Meinem Browser (Chrome oder Safari)' }], config.settings.ytmPlayer || 'auto') + '</select>');
   h.push('<label class="lab" for="fMusOut">Musik automatisch auf die Soundbar</label><select class="inp" id="fMusOut">' +
     opts([{ id: 'auto', label: 'Ja, beim Abspielen umschalten' }, { id: 'off', label: 'Nein, Tonausgang nicht ändern' }], config.settings.musicOutput || 'auto') + '</select>');
   h.push('<p class="hint">Dieses Gerät: ' + esc(iosVersion()) + ' · Version: ' + esc(mac.build || 'Vorschau') + '</p>');
@@ -1646,8 +1668,9 @@ $('sheet').addEventListener('change', function (e) {
     $('fJson').value = JSON.stringify(config, null, 2);
     return;
   }
-  if (e.target.id === 'fMusOut') {
-    config.settings.musicOutput = e.target.value;
+  if (e.target.id === 'fMusOut' || e.target.id === 'fYtmPl') {
+    config.settings[e.target.id === 'fMusOut' ? 'musicOutput' : 'ytmPlayer'] = e.target.value;
+    ytm.pinfo = null; ytm.queue = null; ytm.list = null;
     Backend.saveConfig(config);
     $('fJson').value = JSON.stringify(config, null, 2);
     return;

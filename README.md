@@ -132,6 +132,14 @@ Einmalig einrichten (im Browser, in dem du bei YouTube Music angemeldet bist):
 
 Ohne die JavaScript-Erlaubnis öffnet die Kachel trotzdem die Musik, und Play/Pause/Weiter laufen dann über die Medientasten des Mac. Nur „Läuft gerade“ bleibt dann leer.
 
+### Musik bei gesperrtem Mac (eigener Player)
+
+Ist der Mac gesperrt oder der Bildschirm aus, startet ein normaler Browser keine Musik in Tabs, die man nicht sieht. Darum spielt der Server YouTube Music standardmäßig in einem **eigenen Chrome-Fenster** (dem „Player“). Den startet er selbst mit Einstellungen, die das Anhalten im Hintergrund abschalten, und steuert ihn direkt. Dafür braucht es kein AppleScript und keine „JavaScript von Apple Events“-Erlaubnis. Google Chrome muss installiert sein.
+
+Einmalig: Auf der YouTube-Music-Seite auf dem iPad auf **„Im Player bei YouTube Music anmelden“** tippen. Am Mac öffnet sich ein Chrome-Fenster: dort mit deinem Google-Konto anmelden und das Fenster offen lassen. Der Player hat ein eigenes Profil (Ordner `.player-profile`), dein normaler Chrome bleibt unverändert. Beim nächsten Abspielen startet der Player neu und bleibt angemeldet.
+
+Solange der Server läuft, verhindert er außerdem, dass der Mac einschläft (`caffeinate`; der Bildschirm darf ausgehen). Bei zugeklapptem MacBook ohne externen Bildschirm schläft der Mac trotzdem, dann geht nichts. Wer lieber den normalen Browser steuert: **Konfiguration → YouTube Music abspielen in → Meinem Browser**.
+
 ## Soundbar (Bluetooth)
 
 Die Kachel **Soundbar** (Aktion „Tonausgang wechseln“, Wert `Soundbar|MacBook`) schaltet den Ton des Mac auf die Soundbar und beim nächsten Tipp zurück auf die MacBook-Lautsprecher. Ist die Soundbar gerade nicht verbunden, verbindet der Mac sie selbst per Bluetooth.

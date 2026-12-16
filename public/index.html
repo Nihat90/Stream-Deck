@@ -172,6 +172,17 @@ textarea.inp{height:auto;padding:10px 12px;font-family:Menlo,Courier,monospace;f
 .sp-msg{padding:30px 10px;text-align:center;color:#a9afbc}
 .sp-msg .btn{margin:16px 0 0}
 .yt .sp-b.big{background:#ff0033;color:#fff}
+.rd .sp-b.big{background:#ff9f1c;color:#1a1206}
+.rd .yt-tabs span.act{background:#ff9f1c;color:#1a1206}
+.rd .btn.pri{background:#ff9f1c;color:#1a1206}
+.rd .sp-art{background-size:contain;background-color:#fff}
+.rd .sp-art.none{background-color:#22252e}
+.rd .yt-th{background-size:contain}
+.rd .yt-row.cur{background:#2b2214}
+.rd .yt-row.cur .yt-t{color:#ffbe5c}
+.rd-star{float:right;width:48px;height:48px;line-height:46px;text-align:center;font-size:24px;color:#4a4f5c;cursor:pointer}
+.rd-star.on{color:#ffbe0b}
+.rd-st{font-size:15px;color:#a9afbc;margin-top:4px}
 .yt .sp-bar i{background:#ff0033}
 .yt .btn.pri{background:#ff0033}
 .yt-tabs{height:44px;white-space:nowrap;overflow:hidden}
@@ -307,10 +318,11 @@ window.onerror = function (msg, src, line) {
 var STORE_KEY = 'streamdeck.config.v1';
 var DEFAULT_CONFIG = {
   version: 1,
-  settings: { columns: 5, columnsPortrait: 4, sleepMinutes: 5, ytmPage: true, layoutVersion: 2, floating: true,
+  settings: { columns: 5, columnsPortrait: 4, sleepMinutes: 5, ytmPage: true, radioPage: true, layoutVersion: 2, floating: true,
     ticker: { on: true, team: '432', name: 'Galatasaray', dir: 'ltr' } },
   pages: [{ id: 'main', title: 'Start', kind: 'tiles', layout: 'stage' }, { id: 'spotify', title: 'Spotify', kind: 'spotify' },
-    { id: 'ytmusic', title: 'YouTube Music', kind: 'ytmusic' }],
+    { id: 'ytmusic', title: 'YouTube Music', kind: 'ytmusic' }, { id: 'radio', title: 'Radio', kind: 'radio' }],
+  radio: [],
   tiles: [
     { id: 'music', kind: 'music',    label: 'Musik',        icon: 'music',    color: '#1e2230', h: 2, output: 'Soundbar|MacBook' },
     { id: 't16', kind: 'info',   label: 'Gebetszeiten', icon: 'clock',    color: '#2b2f3a', source: 'prayer', place: { country: '', state: '', city: '', name: '' } },
@@ -590,6 +602,12 @@ var Backend = {
     for (var i = 0; i < SONGS.length; i++) { list.push({ title: SONGS[i].title, artist: SONGS[i].artist, image: SAMPLE_PHOTOS[i % SAMPLE_PHOTOS.length], current: i === mac.song }); }
     cb(list, '', false);
   },
+  radioList: function (params, cb) {
+    var names = params.q ? [params.q + ' FM', params.q + ' Radio'] : (params.country === 'TR' ? ['Power Türk', 'Kral FM', 'Radyo Fenomen', 'Best FM'] : ['1LIVE', 'SWR3', 'Antenne Bayern', 'Deutschlandfunk']);
+    var list = [];
+    for (var i = 0; i < names.length; i++) { list.push({ id: 'demo' + params.country + i, name: names[i], url: 'about:blank', logo: '', info: 'Pop · 128 kbit/s' }); }
+    cb(list, '');
+  },
   tvPair: function (code, cb) { cb('', 'Samsung RU7099'); },
   tvUnpair: function (cb) { cb(); },
   ytmPlayer: function (cb) { cb({ ok: true, target: (config && config.settings.ytmTarget) || 'mac', tvPaired: false, tvName: '', player: true, chrome: true, running: true, loggedIn: true }); },
@@ -630,10 +648,13 @@ var tileSize = 150;
 var PAGE_KINDS = {
   tiles: { label: 'Kacheln' },
   spotify: { label: 'Spotify', hidden: function () { return !(spotify.status && spotify.status.configured); } },
-  ytmusic: { label: 'YouTube Music' }
+  ytmusic: { label: 'YouTube Music' },
+  radio: { label: 'Radio' }
 };
 var curPage = 0;
 var spotify = { status: null, list: null, error: '', loading: false };
+/* Internetradio: Senderlisten vom Mac, abgespielt direkt auf dem iPad */
+var radio = { tab: 'fav', lists: {}, view: [], q: '', error: '', loading: false, cur: null, status: 'stop' };
 /* YouTube Music: Daten kommen aus dem Browser-Tab auf dem Mac */
 var ytm = { pinfo: null, tab: 'queue', queue: null, list: null, results: null, q: '', error: '', notab: false, loading: false, searching: false };
 function normConfig(c) {
@@ -643,11 +664,15 @@ function normConfig(c) {
     /* Einmalig die YouTube-Music-Seite ergaenzen; wer sie entfernt, bekommt sie nicht wieder */
     c.pages.push({ id: 'ytmusic', title: 'YouTube Music', kind: 'ytmusic' }); c.settings.ytmPage = true;
   }
+  if (!c.settings.radioPage && c.pages && c.pages.length) {
+    c.pages.push({ id: 'radio', title: 'Radio', kind: 'radio' }); c.settings.radioPage = true;
+  }
+  if (!c.radio) { c.radio = []; }
   if (!c.pages || !c.pages.length) {
     /* Alte config.json ohne Seiten: Startseite plus Spotify-Seite */
     c.pages = [{ id: 'main', title: 'Start', kind: 'tiles' }, { id: 'spotify', title: 'Spotify', kind: 'spotify' },
-      { id: 'ytmusic', title: 'YouTube Music', kind: 'ytmusic' }];
-    c.settings.ytmPage = true;
+      { id: 'ytmusic', title: 'YouTube Music', kind: 'ytmusic' }, { id: 'radio', title: 'Radio', kind: 'radio' }];
+    c.settings.ytmPage = true; c.settings.radioPage = true;
   }
   if (migrateLayout(c)) { layoutMigrated = true; }
   return c;
@@ -851,7 +876,7 @@ function render() {
   if (pg.kind !== 'tiles') {
     $('grid').style.display = 'none'; $('grid').innerHTML = '';
     addClass($('spot'), 'on');
-    if (pg.kind === 'ytmusic') { renderYtm(w, h); } else { renderSpotify(w, h); }
+    if (pg.kind === 'ytmusic') { renderYtm(w, h); } else if (pg.kind === 'radio') { renderRadio(w, h); } else { renderSpotify(w, h); }
     return;
   }
   $('grid').style.display = ''; rmClass($('spot'), 'on'); $('spot').innerHTML = '';
@@ -970,6 +995,7 @@ function spotifyTap(target) {
   if (!el) { return; }
   var a = el.getAttribute('data-sp');
   if (a.charAt(0) === 'y') { ytmTap(a, el); return; }
+  if (a.indexOf('r:') === 0) { radioTap(a); return; }
   if (a === 'm:open') { Backend.run({ type: 'open_app', value: 'Spotify' }, 'Spotify'); return; }
   if (a.indexOf('m:') === 0) { Backend.run({ type: 'media', value: a.substr(2) }, 'Spotify'); return; }
   if (a.indexOf('p:') === 0) {
@@ -983,6 +1009,155 @@ function spotifyTap(target) {
       if (err) { toast('Spotify', 'Anmeldung nicht möglich', err); }
       else { toast('Spotify', 'Auf dem Mac hat sich der Browser geöffnet. Dort anmelden und bestätigen.', ''); }
     });
+  }
+}
+
+/* ---------- Radio-Seite ----------
+   Der Mac liefert nur Senderlisten (radio-browser.info); abgespielt wird mit <audio> auf dem iPad.
+   Auf iOS muss play() direkt aus einem Tipp kommen, darum startet radioPlay im Tap-Handler. */
+var audioEl = null;
+function radioAudio() {
+  if (audioEl) { return audioEl; }
+  audioEl = document.createElement('audio');
+  audioEl.preload = 'none';
+  document.body.appendChild(audioEl);
+  audioEl.addEventListener('playing', function () { radio.status = 'play'; radioPaint(); }, false);
+  audioEl.addEventListener('waiting', function () { if (radio.status !== 'stop') { radio.status = 'load'; radioPaint(); } }, false);
+  audioEl.addEventListener('error', function () { if (radio.status !== 'stop') { radio.status = 'err'; radioPaint(); } }, false);
+  audioEl.addEventListener('pause', function () { if (radio.status === 'play') { radio.status = 'stop'; radioPaint(); } }, false);
+  return audioEl;
+}
+function radioPlay(st) {
+  var a = radioAudio(), p;
+  radio.cur = { id: st.id, name: st.name, url: st.url, logo: st.logo || '', info: st.info || '' };
+  radio.status = 'load';
+  a.src = st.url;
+  try { p = a.play(); } catch (e) { p = null; }
+  if (p && p.then) { p.then(null, function () { if (radio.status !== 'stop') { radio.status = 'err'; radioPaint(); } }); }
+  try { window.localStorage.setItem('streamdeck.radio', JSON.stringify(radio.cur)); } catch (e2) {}
+  radioPaint();
+}
+function radioStop() {
+  radio.status = 'stop';
+  if (audioEl) { audioEl.pause(); audioEl.removeAttribute('src'); try { audioEl.load(); } catch (e) {} }
+  radioPaint();
+}
+function radioIsFav(id) {
+  for (var i = 0; i < config.radio.length; i++) { if (config.radio[i].id === id) { return i; } }
+  return -1;
+}
+function radioStatusText() {
+  if (!radio.cur) { return 'Wähle einen Sender'; }
+  return { play: 'Läuft auf dem iPad', load: 'Verbinde …', err: 'Sender nicht erreichbar', stop: 'Gestoppt' }[radio.status] || '';
+}
+function radioListHtml() {
+  var h = [], i, st, list = radio.tab === 'fav' ? config.radio : radio.lists[radio.tab];
+  if (radio.tab === 'search') {
+    h.push('<form class="yt-q cf" id="rdForm" action="#"><input class="inp" id="rdQ" type="search" placeholder="Sender suchen, z. B. Kral FM" ' +
+      'autocapitalize="off" autocorrect="off" value="' + esc(radio.q) + '"><span class="btn pri" data-sp="r:find">Suchen</span></form>');
+  }
+  if (radio.loading) { return h.join('') + '<div class="sp-msg">Lade Sender …</div>'; }
+  if (radio.error) { return h.join('') + '<div class="sp-msg">' + esc(radio.error) + '<br><span class="btn" data-sp="r:reload">Erneut versuchen</span></div>'; }
+  if (radio.tab === 'fav' && !list.length) {
+    return '<div class="sp-msg">Noch keine Lieblingssender. Tippe in den Listen auf den Stern ★, dann erscheint der Sender hier.</div>';
+  }
+  if (!list) { return h.join(''); }
+  if (!list.length) { return h.join('') + '<div class="sp-msg">Keine Sender gefunden.</div>'; }
+  radio.view = list;
+  for (i = 0; i < list.length; i++) {
+    st = list[i];
+    h.push('<div class="yt-row' + (radio.cur && radio.cur.id === st.id && radio.status !== 'stop' ? ' cur' : '') + '" data-sp="r:p:' + i + '">' +
+      '<span class="rd-star' + (radioIsFav(st.id) > -1 ? ' on' : '') + '" data-sp="r:f:' + i + '">★</span>' +
+      '<div class="yt-th"' + (st.logo ? ' style="background-color:#fff;background-image:url(&quot;' + esc(st.logo) + '&quot;)"' : '') + '></div>' +
+      '<div class="yt-t">' + esc(st.name) + '</div><div class="yt-s">' + esc(st.info || '') + '</div></div>');
+  }
+  return h.join('');
+}
+function radioPaint() {
+  var c = radio.cur;
+  setLive('rdname', function (el) { el.textContent = c ? c.name : 'Radio'; });
+  setLive('rdstat', function (el) { el.textContent = radioStatusText(); });
+  setLive('rdbtn', function (el) {
+    var want = radio.status === 'stop' || radio.status === 'err' ? 'play' : 'pause';
+    if (el.getAttribute('data-s') !== want) { el.setAttribute('data-s', want); el.innerHTML = svg(want); }
+  });
+  setLive('rdart', function (el) {
+    var u = c && c.logo ? c.logo : '';
+    el.style.backgroundImage = u ? 'url("' + u + '")' : '';
+    el.className = 'sp-art' + (u ? '' : ' none');
+  });
+  /* Nur die Markierung des laufenden Senders tauschen, damit die Liste nicht nach oben springt */
+  var rows = $('rdList') ? $('rdList').querySelectorAll('.yt-row') : [], k, st;
+  for (k = 0; k < rows.length; k++) {
+    st = radio.view[parseInt(rows[k].getAttribute('data-sp').substr(4), 10)];
+    rows[k].className = 'yt-row' + (st && c && c.id === st.id && radio.status !== 'stop' ? ' cur' : '');
+  }
+}
+function radioLoad(force) {
+  var tab = radio.tab;
+  if (tab === 'fav' || tab === 'search' || (radio.lists[tab] && !force)) { return; }
+  radio.loading = true; radio.error = '';
+  Backend.radioList({ country: tab }, function (list, err) {
+    radio.loading = false; radio.error = err || '';
+    if (!err) { radio.lists[tab] = list; }
+    if (currentPage().kind === 'radio' && radio.tab === tab) { $('rdList').innerHTML = radioListHtml(); }
+  });
+}
+function radioSearch() {
+  var q = $('rdQ') ? $('rdQ').value.replace(/^\s+|\s+$/g, '') : '';
+  if (!q) { return; }
+  if ($('rdQ')) { $('rdQ').blur(); }
+  radio.q = q; radio.loading = true; radio.error = ''; radio.lists.search = null;
+  $('rdList').innerHTML = radioListHtml();
+  Backend.radioList({ q: q }, function (list, err) {
+    radio.loading = false; radio.error = err || ''; radio.lists.search = list;
+    if ($('rdList')) { $('rdList').innerHTML = radioListHtml(); }
+  });
+}
+function renderRadio(w, h) {
+  var land = w > h && w >= 700, html = [], i;
+  var avail = h - 60 - 24;
+  var nowW = land ? Math.min(380, Math.floor((w - 24) * 0.38)) : w - 24;
+  var sideW = land ? w - 24 - nowW : w - 24;
+  var art = land ? nowW - 12 - 34 : Math.min(150, Math.floor(w * 0.22));
+  if (!radio.cur) { try { radio.cur = JSON.parse(window.localStorage.getItem('streamdeck.radio')); } catch (e) { radio.cur = null; } }
+  html.push('<div class="rd"><div class="sp-now" style="width:' + nowW + 'px"><div class="sp-card cf">');
+  html.push('<div class="sp-art none" data-live="rdart" style="' + (land ? '' : 'float:left;margin-right:16px;') + 'width:' + art + 'px;height:' + art + 'px"></div>');
+  html.push('<div style="overflow:hidden"><div class="sp-title" data-live="rdname"></div><div class="rd-st" data-live="rdstat"></div>' +
+    '<div class="sp-ctl" style="margin-top:16px"><span class="sp-b big" data-sp="r:toggle" data-live="rdbtn"></span></div>' +
+    '<div class="sp-times" style="text-align:center;margin-top:10px">Spielt direkt auf dem iPad. Lautstärke mit den Tasten am iPad.</div></div></div></div>');
+  var listH = land ? avail - 44 - 12 : avail - (art + 34 + 12) - 44 - 12;
+  var tabs = [['fav', 'Favoriten'], ['DE', 'Deutschland'], ['TR', 'Türkei'], ['search', 'Suche']], t = [];
+  for (i = 0; i < tabs.length; i++) { t.push('<span data-sp="r:tab:' + tabs[i][0] + '"' + (radio.tab === tabs[i][0] ? ' class="act"' : '') + '>' + tabs[i][1] + '</span>'); }
+  html.push('<div class="sp-side" style="width:' + sideW + 'px"><div class="yt-tabs">' + t.join('') + '</div>');
+  html.push('<div class="scroll" id="rdList" style="height:' + Math.max(200, listH) + 'px">' + radioListHtml() + '</div></div></div>');
+  $('spot').innerHTML = html.join('');
+  liveStatus();
+  radioPaint();
+  setTimeout(function () { radioLoad(false); }, 0);
+}
+function radioTap(a) {
+  var n = parseInt(a.substr(4), 10), st;
+  if (a.indexOf('r:tab:') === 0) { radio.tab = a.substr(6); radio.error = ''; render(); return; }
+  if (a === 'r:reload') { radio.error = ''; radioLoad(true); return; }
+  if (a === 'r:find') { radioSearch(); return; }
+  if (a === 'r:toggle') {
+    if (radio.status === 'play' || radio.status === 'load') { radioStop(); }
+    else if (radio.cur) { radioPlay(radio.cur); }
+    else { toast('Radio', 'Wähle zuerst einen Sender aus der Liste.', ''); }
+    return;
+  }
+  st = radio.view && radio.view[n];
+  if (!st) { return; }
+  if (a.indexOf('r:f:') === 0) {
+    var k = radioIsFav(st.id);
+    if (k > -1) { config.radio.splice(k, 1); } else { config.radio.push({ id: st.id, name: st.name, url: st.url, logo: st.logo || '', info: st.info || '' }); }
+    Backend.saveConfig(config);
+    $('rdList').innerHTML = radioListHtml();
+    return;
+  }
+  if (a.indexOf('r:p:') === 0) {
+    if (radio.cur && radio.cur.id === st.id && radio.status !== 'stop' && radio.status !== 'err') { radioStop(); } else { radioPlay(st); }
   }
 }
 
@@ -1131,7 +1306,10 @@ function ytmTap(a, el) {
   }
 }
 /* Suche per Tastatur-Taste "Suchen" */
-$('spot').addEventListener('submit', function (e) { e.preventDefault(); ytmSearch(); }, false);
+$('spot').addEventListener('submit', function (e) {
+  e.preventDefault();
+  if (e.target.id === 'rdForm') { radioSearch(); } else { ytmSearch(); }
+}, false);
 /* Warteschlange alle 6 s auffrischen, solange sie sichtbar ist */
 var ytmLastTitle = '';
 setInterval(function () {
@@ -1572,7 +1750,8 @@ $('sheet').addEventListener('click', function (e) {
     } catch (err) { $('jsonErr').textContent = 'Das ist kein gültiges JSON mit "tiles": ' + err.message; }
     return;
   }
-  if (act === 'pgadd' || act === 'pgspot' || act === 'pgytm' || act === 'pgdel') {
+  if (act === 'pgadd' || act === 'pgspot' || act === 'pgytm' || act === 'pgradio' || act === 'pgdel') {
+    if (act === 'pgradio') { config.pages.push({ id: 'radio', title: 'Radio', kind: 'radio' }); }
     if (act === 'pgytm') { config.pages.push({ id: 'ytmusic', title: 'YouTube Music', kind: 'ytmusic' }); }
     if (act === 'pgadd') { config.pages.push({ id: 'p' + new Date().getTime(), title: 'Seite ' + (config.pages.length + 1), kind: 'tiles' }); }
     if (act === 'pgspot') { config.pages.push({ id: 'spotify', title: 'Spotify', kind: 'spotify' }); }
@@ -1662,11 +1841,12 @@ function openConfig() {
   openSheet(h.join(''));
 }
 function pagesEditor() {
-  var h = [], i, hasSpotify = false, hasYtm = false, st = spotify.status || {};
+  var h = [], i, hasSpotify = false, hasYtm = false, hasRadio = false, st = spotify.status || {};
   for (i = 0; i < config.pages.length; i++) {
     var pg = config.pages[i], n = 0, k;
     if (pg.kind === 'spotify') { hasSpotify = true; }
     if (pg.kind === 'ytmusic') { hasYtm = true; }
+    if (pg.kind === 'radio') { hasRadio = true; }
     for (k = 0; k < config.tiles.length; k++) { if (pageOf(config.tiles[k]) === pg.id) { n++; } }
     h.push('<div class="cf" style="margin-bottom:8px"><div class="half"><input class="inp" id="pgName' + i + '" maxlength="16" value="' + esc(pg.title) + '"></div>' +
       '<div class="half" style="line-height:44px;color:#9aa0ad;font-size:14px">' +
@@ -1676,7 +1856,8 @@ function pagesEditor() {
   }
   h.push('<div class="row cf" style="margin-top:4px"><button class="btn ghost" data-do="pgadd">Kachelseite hinzufügen</button>' +
     (hasSpotify ? '' : '<button class="btn ghost" data-do="pgspot">Spotify-Seite hinzufügen</button>') +
-    (hasYtm ? '' : '<button class="btn ghost" data-do="pgytm">YouTube-Music-Seite hinzufügen</button>') + '</div>');
+    (hasYtm ? '' : '<button class="btn ghost" data-do="pgytm">YouTube-Music-Seite hinzufügen</button>') +
+    (hasRadio ? '' : '<button class="btn ghost" data-do="pgradio">Radio-Seite hinzufügen</button>') + '</div>');
   h.push('<p class="hint">Zwischen Seiten wechselst du mit den Tabs oben oder durch Wischen. Kacheln einer entfernten Seite wandern auf die erste Seite.</p>');
   return h.join('');
 }

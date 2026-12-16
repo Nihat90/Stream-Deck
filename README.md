@@ -150,6 +150,14 @@ Ist am Mac gerade ein anderer Benutzer angemeldet, gibt macOS Programmen deines 
 
 Die Suche funktioniert ohne Mac-Browser. Deine eigenen Playlists liest der Mac aus YouTube Music am Mac (Player oder Browser). Deine Lieblingssongs („Mag ich“) und private Playlists lassen sich nicht direkt auf dem Fernseher starten, öffentliche Playlists, Alben und Songs schon. Der Fernseher muss an sein und die YouTube-App laufen.
 
+## Internetradio auf dem iPad
+
+Oben gibt es den Tab **Radio**. Unter **Deutschland** und **Türkei** stehen die beliebtesten Sender, unter **Suche** findest du jeden anderen Sender. Mit dem Stern ★ legst du Lieblingssender unter **Favoriten** ab. Gespeichert wird in `config.json`.
+
+Die Musik spielt **direkt auf dem iPad**, der Mac liefert nur die Senderliste (aus dem freien Verzeichnis radio-browser.info). Darum läuft das Radio auch, wenn am Mac ein anderer Benutzer angemeldet ist. Für die Soundbar koppelst du das iPad einmal per Bluetooth: Soundbar auf **BT**, **Source** 5 Sekunden halten, dann am iPad unter **Einstellungen → Bluetooth** verbinden. Die Lautstärke regelst du mit den Tasten am iPad oder an der Soundbar.
+
+Das Radio läuft, solange die Stream-Deck-Seite offen ist, auch im Ruhemodus. Sperrst du das iPad mit der Taste oben, kann iOS die Wiedergabe anhalten.
+
 ## Soundbar (Bluetooth)
 
 Die Kachel **Soundbar** (Aktion „Tonausgang wechseln“, Wert `Soundbar|MacBook`) schaltet den Ton des Mac auf die Soundbar und beim nächsten Tipp zurück auf die MacBook-Lautsprecher. Ist die Soundbar gerade nicht verbunden, verbindet der Mac sie selbst per Bluetooth.

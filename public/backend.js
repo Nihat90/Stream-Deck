@@ -184,6 +184,13 @@
       ytmPlayer: function (cb) {
         xhr('GET', '/api/ytmusic/player', undefined, function (err, d) { cb(err || !d ? null : d); }, 15000);
       },
+      radioList: function (params, cb) {
+        var q = params.q ? 'q=' + encodeURIComponent(params.q) : 'country=' + encodeURIComponent(params.country || 'DE');
+        xhr('GET', '/api/radio?' + q, undefined, function (err, d) {
+          if (err || !d) { cb([], err === 404 ? 'Der Server auf dem Mac ist noch die alte Version. Bitte start.command neu starten.' : 'Mac nicht erreichbar'); return; }
+          cb(d.stations || [], d.ok ? '' : (d.error || 'Fehler'));
+        }, 20000);
+      },
       tvPair: function (code, cb) {
         xhr('POST', '/api/tv/pair', { code: code }, function (err, d) {
           cb(err || !d ? ytmErr(err) : (d.ok ? '' : (d.error || 'Fehler')), d && d.name);

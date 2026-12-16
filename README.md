@@ -138,7 +138,7 @@ Ist der Mac gesperrt oder der Bildschirm aus, startet ein normaler Browser keine
 
 Einmalig: Auf der YouTube-Music-Seite auf dem iPad auf **„Im Player bei YouTube Music anmelden“** tippen. Am Mac öffnet sich ein Chrome-Fenster: dort mit deinem Google-Konto anmelden und das Fenster offen lassen. Der Player hat ein eigenes Profil (Ordner `.player-profile`), dein normaler Chrome bleibt unverändert. Beim nächsten Abspielen startet der Player neu und bleibt angemeldet.
 
-Solange der Server läuft, verhindert er außerdem, dass der Mac einschläft (`caffeinate`; der Bildschirm darf ausgehen). Bei zugeklapptem MacBook ohne externen Bildschirm schläft der Mac trotzdem, dann geht nichts. Wer lieber den normalen Browser steuert: **Konfiguration → YouTube Music abspielen in → Meinem Browser**.
+Solange der Server läuft, verhindert er außerdem, dass der Mac einschläft (`caffeinate`; der Bildschirm darf ausgehen). Abschalten unter **Config → Mac wach halten → Nein**. Bei zugeklapptem MacBook ohne externen Bildschirm schläft der Mac trotzdem, dann geht nichts. Wer lieber den normalen Browser steuert: **Konfiguration → YouTube Music abspielen in → Meinem Browser**.
 
 ### YouTube Music auf dem Fernseher
 
@@ -221,3 +221,7 @@ Jedes Gerät in deinem WLAN, das die Adresse kennt, kann Buttons auslösen, auch
 - **Song wird nicht angezeigt:** Spotify muss die Desktop-App sein, und Automation für Spotify muss erlaubt sein. Bei YouTube Music: JavaScript von Apple Events im Browser erlauben (siehe oben).
 - **YouTube Music öffnet, spielt aber nicht:** In Safari die automatische Wiedergabe für music.youtube.com erlauben (siehe oben) oder Chrome als Standardbrowser nutzen.
 - **Soundbar-Kachel meldet „SwitchAudioSource fehlt“:** `brew install switchaudio-osx blueutil` ausführen und den Server neu starten.
+
+## Stromsparen
+
+Der Server fragt Lautstärke, Song und Tonausgang nur ab, solange ein iPad wach ist: alle 3 Sekunden, wenn Musik läuft, sonst alle 8 Sekunden. Im Ruhemodus des iPads (schwarzer Bildschirm mit Uhr) oder ohne verbundenes iPad macht er gar nichts und holt beim Aufwachen sofort frische Werte. Die CPU wird nur gemessen, wenn es eine CPU-Kachel gibt. Der eigene YouTube-Music-Player (Chrome) schließt sich nach 20 Minuten ohne Musik und startet beim nächsten Abspielen wieder.

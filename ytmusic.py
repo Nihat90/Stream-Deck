@@ -242,6 +242,9 @@ def normalize_url(value):
     return "https://%s%s%s" % (HOST, u.path or "/", ("?" + u.query) if u.query else "")
 
 
+NOTAB_RETRY = 20  # Sekunden, bis nach "kein YouTube-Music-Tab" wieder gesucht wird
+
+
 class YouTubeMusic:
     def __init__(self, osascript, log=print, app_dirs=None, player=None, player_mode=lambda: "auto"):
         """player: eigener Chrome-Player (player.Player); player_mode() liefert "auto" (Player
@@ -253,6 +256,7 @@ class YouTubeMusic:
         self._dirs = app_dirs or ["/Applications", os.path.expanduser("~/Applications")]
         self._installed = None
         self._js_blocked_until = 0.0
+        self._notab_until = 0.0
         self._last_browser = None
 
     # ------------------------------------------------------------ Browser
@@ -394,6 +398,7 @@ class YouTubeMusic:
     # ------------------------------------------------------------ Aktionen
     def play(self, value):
         url = normalize_url(value)
+        self._notab_until = 0.0
         if self.use_player():
             self.player.navigate(url)
         elif not self._navigate_existing(url):
@@ -460,10 +465,14 @@ class YouTubeMusic:
 
     def status(self):
         """Song-Infos aus dem Tab oder None (kein Tab, nichts geladen, JS aus)."""
-        if time.time() < self._js_blocked_until:
+        if time.time() < self._js_blocked_until or time.time() < self._notab_until:
             return None
         try:
             out = self.run_js(JS_STATUS, timeout=4)
+        except NoTab:
+            # Kein Tab offen: nicht bei jeder Abfrage alle Browser durchsuchen (spart Strom)
+            self._notab_until = time.time() + NOTAB_RETRY
+            return None
         except Exception:  # noqa: BLE001
             return None
         if not out:

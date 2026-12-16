@@ -1383,7 +1383,12 @@ function updateLive() {
   if (window.SD_PRAYER) { SD_PRAYER.update(); }
 }
 setInterval(function () {
-  if (window.SD_LIVE) { updateLive(); return; }
+  if (window.SD_LIVE) {
+    /* Der Mac meldet sich nur alle paar Sekunden, die Songzeit zaehlt das iPad selbst weiter */
+    if (mac.playing && mac.len) { mac.pos = Math.min(mac.len, (mac.pos || 0) + 1); }
+    updateLive();
+    return;
+  }
   mac.cpu = Math.max(3, Math.min(97, mac.cpu + (Math.random() - 0.48) * 9));
   if (mac.playing) { mac.pos += 1; if (mac.pos > SONGS[mac.song].len) { mac.pos = 0; mac.song = (mac.song + 1) % SONGS.length; } }
   updateLive();
@@ -1821,7 +1826,10 @@ function openConfig() {
   h.push('<div class="cf"><div class="half"><label class="lab" for="fNap">Ruhemodus</label><select class="inp" id="fNap">' + napOpts(config.settings.sleepMinutes) + '</select></div>' +
     '<div class="half"><label class="lab" for="fWake">Vor Gebetszeit aufwecken</label><select class="inp" id="fWake">' + wakeOpts(config.settings.wakeBefore) + '</select></div></div>');
   h.push('<p class="hint">Vor der nächsten Gebetszeit (ohne Güneş) geht der Bildschirm von selbst an und bleibt bis 10 Minuten danach an. Dafür am iPad unter Einstellungen &gt; Anzeige &amp; Helligkeit &gt; Automatische Sperre „Nie“ wählen.</p>');
-  h.push('<p class="hint">Nach dieser Zeit ohne Berührung wird der Bildschirm schwarz und zeigt nur die Uhr. Ein Tipp holt die Kacheln zurück, ohne etwas auszulösen.</p>');
+  h.push('<p class="hint">Nach dieser Zeit ohne Berührung wird der Bildschirm schwarz und zeigt nur die Uhr. Ein Tipp holt die Kacheln zurück, ohne etwas auszulösen. Solange das iPad ruht, fragt auch der Mac nichts ab und spart Strom.</p>');
+  h.push('<label class="lab" for="fAwake">Mac wach halten</label><select class="inp" id="fAwake">' +
+    opts([{ id: 'on', label: 'Ja, iPad erreicht den Mac immer' }, { id: 'off', label: 'Nein, Mac darf schlafen' }], config.settings.keepAwake === false ? 'off' : 'on') + '</select>');
+  h.push('<p class="hint">„Ja“ verhindert nur, dass der Mac einschläft, solange der Server läuft. Das kostet kaum Strom. Bei „Nein“ schläft der Mac nach seiner Energiespar-Einstellung ein, dann reagiert das iPad erst wieder, wenn der Mac wach ist.</p>');
   h.push('<span class="lab">Seiten</span>' + pagesEditor());
   var tgt = config.settings.ytmTarget || 'mac';
   h.push('<label class="lab" for="fYtmTgt">YouTube Music abspielen auf</label><select class="inp" id="fYtmTgt">' +
@@ -1928,6 +1936,12 @@ $('sheet').addEventListener('change', function (e) {
   }
   if (e.target.id === 'fWake') {
     config.settings.wakeBefore = parseInt(e.target.value, 10) || 0;
+    Backend.saveConfig(config);
+    $('fJson').value = JSON.stringify(config, null, 2);
+    return;
+  }
+  if (e.target.id === 'fAwake') {
+    config.settings.keepAwake = e.target.value !== 'off';
     Backend.saveConfig(config);
     $('fJson').value = JSON.stringify(config, null, 2);
     return;
@@ -2183,11 +2197,13 @@ function napPaint() {
 }
 function napStart() {
   napOn = true; napPaint(); addClass($('nap'), 'on'); addClass(document.body, 'napping');
+  if (Backend.idle) { Backend.idle(true); }  /* Mac pausiert seine Abfragen */
   napClock = setInterval(napPaint, 20000);
 }
 function napStop() {
   clearInterval(napClock); napClock = null;
   rmClass($('nap'), 'on'); rmClass(document.body, 'napping'); napOn = false; napKick(); updateLive(); tickerPaint();
+  if (Backend.idle) { Backend.idle(false); }  /* Mac holt sofort frische Werte */
 }
 /* Vor der Gebetszeit wach bleiben: ab settings.wakeBefore Minuten vorher (Standard 45, 0 = aus)
    den Ruhemodus verlassen bzw. nicht starten, bis 10 Minuten nach der Gebetszeit. */

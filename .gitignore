@@ -15,3 +15,7 @@ config.json
 
 # Zwischenspeicher (verkleinerte Bilder, Export aus der Fotos-App)
 .cache/
+
+# Spotify: eigene Client-ID und Anmeldedaten (siehe README)
+spotify.json
+.spotify_token.json

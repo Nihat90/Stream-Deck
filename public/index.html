@@ -120,20 +120,60 @@ textarea.inp{height:auto;padding:10px 12px;font-family:Menlo,Courier,monospace;f
 .show .bar2 span{float:left;line-height:40px;font-size:15px}
 .show .bar2 .btn{float:right}
 .show.calm .bar2{opacity:0}
+/* Seiten (Tabs oben, Wischen) */
+.tabs{float:left;margin:2px 0 0 14px}
+.tab{float:left;height:36px;line-height:36px;padding:0 14px;margin-right:6px;border-radius:18px;background:#22252e;color:#a9afbc;font-size:15px;font-weight:600;cursor:pointer}
+.tab.sel{background:#e9ebf0;color:#111318}
+.compact .pill span{display:none}
+.compact .pill i{margin-right:0}
+@media (max-width:640px){.compact h1{display:none}.tabs{margin-left:0}}
+/* Spotify-Seite */
+.spot{display:none;padding:12px}
+.spot.on{display:block}
+.sp-now{float:left;padding:6px}
+.sp-card{background:#181a21;border:1px solid #23262f;border-radius:18px;padding:16px;overflow:hidden}
+.sp-art{background:#22252e center/cover no-repeat;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.sp-art.none{background-image:none}
+.sp-title{font-size:22px;font-weight:700;margin-top:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-artist{font-size:16px;color:#a9afbc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-bar{height:6px;border-radius:3px;background:#2c303b;margin-top:14px;overflow:hidden}
+.sp-bar i{display:block;height:100%;background:#1db954;-webkit-transition:width .6s;transition:width .6s}
+.sp-times{font-size:12px;color:#7d8391;margin-top:4px}
+.sp-times span{float:right}
+.sp-ctl{margin-top:10px;text-align:center;white-space:nowrap}
+.sp-b{display:inline-block;width:56px;height:56px;margin:0 4px;border-radius:28px;background:#262a35;padding:16px;color:#fff;cursor:pointer;vertical-align:middle}
+.sp-b svg{display:block;width:24px;height:24px}
+.sp-b.big{width:72px;height:72px;border-radius:36px;padding:22px;background:#1db954;color:#06140b}
+.sp-b.small{width:44px;height:44px;padding:11px;background:transparent;color:#7d8391}
+.sp-b.small.act{color:#1db954}
+.sp-b.down,.pl.down .pl-img{opacity:.6}
+.sp-side{float:left;padding:6px}
+.sp-head{height:44px}
+.sp-head h2{float:left;margin:0;font-size:22px;line-height:44px}
+.sp-head .btn{float:right;margin:0}
+.scroll{overflow-y:scroll;-webkit-overflow-scrolling:touch}
+.pl{float:left;padding:6px;cursor:pointer}
+.pl-img{position:relative;width:100%;padding-top:100%;border-radius:10px;background:#262a35 center/cover no-repeat}
+.pl-img svg{position:absolute;top:30%;left:30%;width:40%;height:40%;color:#5f6573}
+.pl-name{font-size:15px;font-weight:600;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-sub{font-size:12px;color:#7d8391;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-msg{padding:30px 10px;text-align:center;color:#a9afbc}
+.sp-msg .btn{margin:16px 0 0}
 .foot{text-align:center;font-size:13px;color:#5f6573;padding:6px 12px 18px}
 </style>
 <!-- Echtes Backend vom Mac (Flask liefert backend.js). Fehlt die Datei, bleibt alles Simulation. -->
 <script src="backend.js"></script>
 </head>
 <body>
-<div class="top cf">
+<div class="top cf" id="top">
  <h1>Stream Deck</h1>
+ <div class="tabs" id="tabs"></div>
  <div class="pill"><i id="dot"></i><span id="status">Vorschau: Aktionen werden simuliert</span></div>
  <div class="acts">
   <button class="btn" id="bEdit">Bearbeiten</button><button class="btn ghost" id="bCfg">Config</button>
  </div>
 </div>
-<div id="wrap"><div class="grid cf" id="grid"></div></div>
+<div id="wrap"><div class="grid cf" id="grid"></div><div class="spot cf" id="spot"></div></div>
 <div class="foot" id="foot">Beispielkacheln. Ohne Mac-Server bleibt alles eine Simulation; die Konfiguration liegt nur in diesem Browser.</div>
 
 <div class="ov" id="ov"><div class="sheet cf" id="sheet"></div></div>
@@ -151,6 +191,7 @@ var STORE_KEY = 'streamdeck.config.v1';
 var DEFAULT_CONFIG = {
   version: 1,
   settings: { columns: 5, columnsPortrait: 4 },
+  pages: [{ id: 'main', title: 'Start', kind: 'tiles' }, { id: 'spotify', title: 'Spotify', kind: 'spotify' }],
   tiles: [
     { id: 't1',  kind: 'info',   label: 'Uhrzeit',      icon: 'clock',    color: '#2b2f3a', source: 'clock' },
     { id: 't2',  kind: 'info',   label: 'CPU',          icon: 'cpu',      color: '#3a86ff', source: 'cpu' },
@@ -165,7 +206,7 @@ var DEFAULT_CONFIG = {
     { id: 't11', kind: 'button', label: 'Mikro aus',    icon: 'mic',      color: '#e0115f', action: { type: 'applescript', value: 'set volume input volume 0' } },
     { id: 't12', kind: 'button', label: 'Bildschirm aus', icon: 'lock',   color: '#64748b', action: { type: 'shell', value: 'pmset displaysleepnow' } },
     { id: 't13', kind: 'button', label: 'Neues Fenster', icon: 'folder', color: '#ffbe0b', action: { type: 'applescript', value: 'tell application "Finder" to make new Finder window' } },
-    { id: 't14', kind: 'photos', label: 'Fotos', icon: 'image', color: '#2b2f3a', folder: '~/Pictures/StreamDeck', interval: 8 }
+    { id: 't14', kind: 'photos', label: 'Fotos', icon: 'image', color: '#2b2f3a', source: 'album', interval: 8 }
   ]
 };
 
@@ -196,6 +237,9 @@ var ICONS = {
   star:   '<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1-4.5-4.2 6.1-.8z"' + F + '/>',
   image:  '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/>',
   plus:   '<path d="M12 5v14M5 12h14"/>',
+  pause:  '<path d="M6 4h4v16H6zM14 4h4v16h-4z"' + F + '/>',
+  shuffle:'<path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/>',
+  refresh:'<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
   pencil: '<path d="M4 20l4-1 11-11-3-3L5 16z"/>'
 };
 var ICON_CHOICES = ['image', 'app', 'globe', 'terminal', 'code', 'keyboard', 'playpause', 'play', 'next', 'prev',
@@ -209,7 +253,8 @@ var ACTION_TYPES = [
   { id: 'volume',      label: 'Lautstärke',            ph: 'up',                       help: 'up, down oder mute.', options: ['up', 'down', 'mute'] },
   { id: 'media',       label: 'Medien',                ph: 'playpause',                help: 'playpause, next oder previous.', options: ['playpause', 'next', 'previous'] },
   { id: 'shell',       label: 'Terminal-Befehl',       ph: 'say "Hallo"',              help: 'Wird auf dem Mac in einer Shell ausgeführt.' },
-  { id: 'applescript', label: 'AppleScript',           ph: 'tell application "Music" to playpause', help: 'Wird mit osascript ausgeführt.' }
+  { id: 'applescript', label: 'AppleScript',           ph: 'tell application "Music" to playpause', help: 'Wird mit osascript ausgeführt.' },
+  { id: 'spotify_play', label: 'Spotify abspielen',    ph: 'https://open.spotify.com/playlist/…', help: 'Link zu Playlist, Album oder Song (in Spotify: Teilen > Link kopieren). Spielt ihn in der Spotify-App auf dem Mac.' }
 ];
 var INTERVALS = [3, 5, 8, 15, 30, 60];
 var SIZES = [
@@ -283,6 +328,7 @@ function macCommand(a) {
       return osa('tell application "Spotify" to ' + cmd);
     case 'shell': return v;
     case 'applescript': return osa(v);
+    case 'spotify_play': return osa('tell application "Spotify" to play track "' + v + '"');
   }
   return '(unbekannte Aktion)';
 }
@@ -296,8 +342,9 @@ var SONGS = [
 ];
 var mac = { volume: 50, muted: false, playing: true, song: 0, pos: 37, cpu: 23, title: '', artist: '', len: 0 };
 function curSong() {
-  if (window.SD_LIVE) { return { title: mac.title || '', artist: mac.artist || '', len: mac.len || 0 }; }
-  return SONGS[mac.song];
+  if (window.SD_LIVE) { return { title: mac.title || '', artist: mac.artist || '', len: mac.len || 0, art: mac.art || '' }; }
+  var x = SONGS[mac.song];
+  return { title: x.title, artist: x.artist, len: x.len, art: SAMPLE_PHOTOS[mac.song % SAMPLE_PHOTOS.length] };
 }
 
 function simulate(a) {
@@ -307,8 +354,9 @@ function simulate(a) {
     else { mac.muted = false; mac.volume = Math.max(0, Math.min(100, mac.volume + (a.value === 'down' ? -6 : 6))); }
   } else if (a.type === 'media') {
     if (a.value === 'playpause') { mac.playing = !mac.playing; }
+    else if (a.value === 'shuffle') { mac.shuffle = !mac.shuffle; }
     else { mac.song = (mac.song + (a.value === 'previous' ? SONGS.length - 1 : 1)) % SONGS.length; mac.pos = 0; mac.playing = true; }
-  }
+  } else if (a.type === 'spotify_play') { mac.song = (mac.song + 1) % SONGS.length; mac.pos = 0; mac.playing = true; }
   updateLive();
 }
 
@@ -347,6 +395,17 @@ var Backend = {
   listAlbums: function (cb) {
     cb([{ id: 'demo-1', name: 'Favoriten' }, { id: 'demo-2', name: 'Urlaub / Italien 2024' }, { id: 'demo-3', name: 'Familie' }], '');
   },
+  /* Spotify Web API (Playlists). Live: /api/spotify/... ; hier Beispieldaten */
+  spotifyStatus: function (cb) { cb({ configured: true, connected: true, user: 'Vorschau' }); },
+  spotifyPlaylists: function (force, cb) {
+    var names = ['Chill am Abend', 'Workout', 'Deutschrap Mix', 'Fokus', 'Roadtrip', 'Lieblingssongs', 'Sommer 2026', 'Jazz Café'];
+    var list = [];
+    for (var i = 0; i < names.length; i++) {
+      list.push({ id: 'p' + i, name: names[i], uri: 'spotify:playlist:demo' + i, image: SAMPLE_PHOTOS[i % SAMPLE_PHOTOS.length], count: 12 + i * 7, owner: 'Vorschau' });
+    }
+    cb(list, '');
+  },
+  spotifyConnect: function (cb) { cb(''); },
   run: function (action, label) {
     simulate(action);
     toast(label, 'Würde auf dem Mac ausführen:', macCommand(action));
@@ -359,7 +418,8 @@ if (window.SD_BACKEND) {
   Backend = window.SD_BACKEND({
     mac: mac, toast: toast,
     updateLive: function () { updateLive(); },
-    setConfig: function (c) { config = c; render(); }
+    setConfig: function (c) { config = normConfig(c); render(); },
+    spotifyChanged: function (st) { spotify.status = st; spotify.list = null; render(); }
   });
   window.SD_LIVE = true;
 }
@@ -370,6 +430,59 @@ var editMode = false;
 var editIndex = -1;   // -1 = neue Kachel
 var draft = null;
 var tileSize = 150;
+
+/* ---------- Seiten ----------
+   config.pages = [{id, title, kind: 'tiles' | 'spotify'}]; Kacheln gehoeren ueber tile.page zu einer Seite
+   (fehlt page, liegt die Kachel auf der ersten Kachelseite). Weitere Seitenarten kommen in PAGE_KINDS. */
+var PAGE_KINDS = {
+  tiles: { label: 'Kacheln' },
+  spotify: { label: 'Spotify', hidden: function () { return !(spotify.status && spotify.status.configured); } }
+};
+var curPage = 0;
+var spotify = { status: null, list: null, error: '', loading: false };
+function normConfig(c) {
+  if (!c.settings) { c.settings = { columns: 5, columnsPortrait: 4 }; }
+  if (!c.pages || !c.pages.length) {
+    /* Alte config.json ohne Seiten: Startseite plus Spotify-Seite */
+    c.pages = [{ id: 'main', title: 'Start', kind: 'tiles' }, { id: 'spotify', title: 'Spotify', kind: 'spotify' }];
+  }
+  return c;
+}
+function firstTilesPage() {
+  for (var i = 0; i < config.pages.length; i++) { if (config.pages[i].kind === 'tiles') { return config.pages[i].id; } }
+  return 'main';
+}
+function pageOf(t) { return t.page || firstTilesPage(); }
+function visiblePages() {
+  var out = [];
+  for (var i = 0; i < config.pages.length; i++) {
+    var k = PAGE_KINDS[config.pages[i].kind];
+    if (k && !(k.hidden && k.hidden())) { out.push(config.pages[i]); }
+  }
+  return out;
+}
+function currentPage() {
+  var v = visiblePages();
+  if (curPage >= v.length) { curPage = 0; }
+  return v[curPage] || { id: firstTilesPage(), kind: 'tiles', title: '' };
+}
+function goPage(n) {
+  var v = visiblePages();
+  if (n < 0 || n >= v.length || n === curPage) { return; }
+  curPage = n;
+  try { window.localStorage.setItem('streamdeck.page', v[n].id); } catch (e) {}
+  render();
+}
+function drawTabs() {
+  var v = visiblePages(), h = [];
+  if (v.length > 1) {
+    for (var i = 0; i < v.length; i++) {
+      h.push('<span class="tab' + (i === curPage ? ' sel' : '') + '" data-page="' + i + '">' + esc(v[i].title) + '</span>');
+    }
+  }
+  $('tabs').innerHTML = h.join('');
+  $('top').className = v.length > 1 ? 'top cf compact' : 'top cf';
+}
 
 /* ---------- Rendering ---------- */
 function tileInner(t) {
@@ -450,10 +563,22 @@ function render() {
   var tiles = config.tiles;
   var w = window.innerWidth || document.documentElement.clientWidth;
   var h = window.innerHeight || document.documentElement.clientHeight;
+  var pg = currentPage();
+  drawTabs();
+  $('bEdit').style.display = pg.kind === 'tiles' ? '' : 'none';
+  if (pg.kind !== 'tiles') {
+    $('grid').style.display = 'none'; $('grid').innerHTML = '';
+    addClass($('spot'), 'on');
+    renderSpotify(w, h);
+    return;
+  }
+  $('grid').style.display = ''; rmClass($('spot'), 'on'); $('spot').innerHTML = '';
   var cols = (w < h ? config.settings.columnsPortrait : config.settings.columns) || 4;
   if (w < 520) { cols = Math.min(cols, 3); }
   var idx = [], spans = [], i;
-  for (i = 0; i < tiles.length; i++) { idx.push(i); spans.push(span(tiles[i], cols)); }
+  for (i = 0; i < tiles.length; i++) {
+    if (pageOf(tiles[i]) === pg.id) { idx.push(i); spans.push(span(tiles[i], cols)); }
+  }
   if (editMode) { spans.push({ w: 1, h: 1 }); }
   var lay = pack(spans, cols);
   var rows = Math.max(1, lay.rows);
@@ -473,12 +598,102 @@ function render() {
   grid.style.fontSize = ((tileSize - 12) / 9).toFixed(2) + 'px';
   grid.innerHTML = html.join('');
   $('wrap').className = editMode ? 'editing' : '';
+  liveStatus();
+  updateLive();
+}
+function liveStatus() {
   if (window.SD_LIVE) {
     $('status').textContent = 'Mit Mac verbunden';
     $('dot').style.background = '#1db954';
     $('foot').style.display = 'none';
   }
+}
+
+/* ---------- Spotify-Seite ---------- */
+function fmtTime(sec) { sec = Math.max(0, Math.round(sec || 0)); return Math.floor(sec / 60) + ':' + pad(sec % 60); }
+function loadPlaylists(force) {
+  if (spotify.loading) { return; }
+  spotify.loading = true;
+  Backend.spotifyPlaylists(force, function (list, err) {
+    spotify.loading = false; spotify.list = list || []; spotify.error = err || '';
+    if (currentPage().kind === 'spotify') { render(); }
+  });
+}
+function renderSpotify(w, h) {
+  var st = spotify.status || {}, land = w > h && w >= 700, html = [], i;
+  var avail = h - 60 - 24;
+  var nowW = land ? Math.min(380, Math.floor((w - 24) * 0.38)) : w - 24;
+  var sideW = land ? w - 24 - nowW : w - 24;
+  var art = land ? nowW - 12 - 34 : Math.min(150, Math.floor(w * 0.22));
+  /* Links bzw. oben: aktueller Song mit Steuerung */
+  html.push('<div class="sp-now" style="width:' + nowW + 'px"><div class="sp-card cf">');
+  if (land) {
+    html.push('<div class="sp-art" data-live="art" style="width:' + art + 'px;height:' + art + 'px"></div>');
+  } else {
+    html.push('<div class="sp-art" data-live="art" style="float:left;width:' + art + 'px;height:' + art + 'px;margin-right:16px"></div>');
+  }
+  html.push('<div style="overflow:hidden"><div class="sp-title" data-live="song"></div><div class="sp-artist" data-live="artist"></div>' +
+    '<div class="sp-bar"><i data-live="songbar"></i></div><div class="sp-times"><span data-live="slen"></span><b data-live="spos" style="font-weight:400"></b></div>' +
+    '<div class="sp-ctl">' +
+    '<span class="sp-b small" data-sp="m:shuffle" data-live="shuf">' + svg('shuffle') + '</span>' +
+    '<span class="sp-b" data-sp="m:previous">' + svg('prev') + '</span>' +
+    '<span class="sp-b big" data-sp="m:playpause" data-live="ppicon"></span>' +
+    '<span class="sp-b" data-sp="m:next">' + svg('next') + '</span>' +
+    '<span class="sp-b small" data-sp="m:open">' + svg('app') + '</span>' +
+    '</div></div></div></div>');
+  /* Rechts bzw. unten: Playlists */
+  var listH = land ? avail - 44 - 12 : avail - (art + 34 + 12) - 44 - 12;
+  html.push('<div class="sp-side" style="width:' + sideW + 'px"><div class="sp-head cf"><h2>Playlists</h2>' +
+    (st.connected ? '<span class="btn ghost" data-sp="refresh">' + 'Neu laden' + '</span>' : '') + '</div>');
+  html.push('<div class="scroll" style="height:' + Math.max(200, listH) + 'px">');
+  if (!st.connected) {
+    html.push('<div class="sp-msg">Für deine Playlists braucht der Mac einmalig deine Spotify-Anmeldung.<br>' +
+      'Nach dem Tippen öffnet sich die Anmeldung im Browser auf dem Mac.<br><span class="btn pri" data-sp="connect">Mit Spotify verbinden</span></div>');
+  } else if (!spotify.list) {
+    html.push('<div class="sp-msg">Playlists werden geladen …</div>');
+    setTimeout(function () { loadPlaylists(false); }, 0);
+  } else if (spotify.error) {
+    html.push('<div class="sp-msg">' + esc(spotify.error) + '<br><span class="btn" data-sp="refresh">Erneut versuchen</span>' +
+      ' <span class="btn ghost" data-sp="connect">Neu anmelden</span></div>');
+  } else if (!spotify.list.length) {
+    html.push('<div class="sp-msg">Keine Playlists gefunden.</div>');
+  } else {
+    var pc = sideW >= 600 ? 4 : 3;
+    if (land && sideW < 520) { pc = 2; }
+    var pw = Math.floor((sideW - 20) / pc);
+    html.push('<div class="cf">');
+    for (i = 0; i < spotify.list.length; i++) {
+      var pl = spotify.list[i];
+      html.push('<div class="pl" style="width:' + pw + 'px" data-sp="p:' + i + '"><div class="pl-img"' +
+        (pl.image ? ' style="background-image:url(&quot;' + esc(pl.image) + '&quot;)">' : '>' + svg('music')) + '</div>' +
+        '<div class="pl-name">' + esc(pl.name) + '</div><div class="pl-sub">' +
+        esc((pl.count != null ? pl.count + ' Titel' : '') + (pl.owner && pl.count != null ? ' · ' : '') + (pl.owner || '')) + '</div></div>');
+    }
+    html.push('</div>');
+  }
+  html.push('</div></div>');
+  $('spot').innerHTML = html.join('');
+  liveStatus();
   updateLive();
+}
+function spotifyTap(target) {
+  var el = closestAttr(target, 'data-sp', $('spot'));
+  if (!el) { return; }
+  var a = el.getAttribute('data-sp');
+  if (a === 'm:open') { Backend.run({ type: 'open_app', value: 'Spotify' }, 'Spotify'); return; }
+  if (a.indexOf('m:') === 0) { Backend.run({ type: 'media', value: a.substr(2) }, 'Spotify'); return; }
+  if (a.indexOf('p:') === 0) {
+    var pl = spotify.list && spotify.list[parseInt(a.substr(2), 10)];
+    if (pl) { Backend.run({ type: 'spotify_play', value: pl.uri }, pl.name); toast(pl.name, 'Wird auf dem Mac abgespielt', ''); }
+    return;
+  }
+  if (a === 'refresh') { spotify.list = null; spotify.error = ''; render(); loadPlaylists(true); return; }
+  if (a === 'connect') {
+    Backend.spotifyConnect(function (err) {
+      if (err) { toast('Spotify', 'Anmeldung nicht möglich', err); }
+      else { toast('Spotify', 'Auf dem Mac hat sich der Browser geöffnet. Dort anmelden und bestätigen.', ''); }
+    });
+  }
 }
 
 /* Live-Werte: nur Text tauschen, nichts neu aufbauen (schont alte iPads) */
@@ -511,6 +726,20 @@ function updateLive() {
       }
     });
   });
+  setLive('art', function (el) {
+    var u = s.art || '';
+    if (el.getAttribute('data-u') !== u) {
+      el.setAttribute('data-u', u);
+      el.style.backgroundImage = u ? 'url("' + u + '")' : '';
+    }
+  });
+  setLive('spos', function (el) { el.textContent = fmtTime(mac.pos); });
+  setLive('slen', function (el) { el.textContent = fmtTime(s.len); });
+  setLive('shuf', function (el) { el.className = 'sp-b small' + (mac.shuffle ? ' act' : ''); });
+  setLive('ppicon', function (el) {
+    var want = mac.playing ? 'pause' : 'play';
+    if (el.getAttribute('data-s') !== want) { el.setAttribute('data-s', want); el.innerHTML = svg(want); }
+  });
   setLive('npicon', function (el) {
     var want = mac.playing ? 'play' : 'pause';
     if (el.getAttribute('data-s') !== want) {
@@ -541,7 +770,7 @@ function toast(title, sub, cmd) {
 /* ---------- Schnelles Tippen (ohne 300-ms-Verzoegerung, ohne Geisterklicks) ---------- */
 function onTap(root, handler) {
   var sx = 0, sy = 0, moved = false, lastTouch = 0, downEl = null;
-  function pressTarget(t) { return closestAttr(t, 'data-z', root) || closestAttr(t, 'data-i', root); }
+  function pressTarget(t) { return closestAttr(t, 'data-z', root) || closestAttr(t, 'data-i', root) || closestAttr(t, 'data-sp', root); }
   root.addEventListener('touchstart', function (e) {
     var p = e.touches[0]; sx = p.clientX; sy = p.clientY; moved = false;
     downEl = pressTarget(e.target);
@@ -586,6 +815,25 @@ onTap($('grid'), function (target) {
   if (t.action) { Backend.run(t.action, t.label); }
 });
 
+onTap($('spot'), spotifyTap);
+onTap($('tabs'), function (target) {
+  var el = closestAttr(target, 'data-page', $('tabs'));
+  if (el) { goPage(parseInt(el.getAttribute('data-page'), 10)); }
+});
+/* Wischen nach links/rechts wechselt die Seite */
+(function () {
+  var sx = 0, sy = 0, st = 0;
+  $('wrap').addEventListener('touchstart', function (e) {
+    var p = e.touches[0]; sx = p.clientX; sy = p.clientY; st = new Date().getTime();
+  }, false);
+  $('wrap').addEventListener('touchend', function (e) {
+    var p = e.changedTouches[0], dx = p.clientX - sx, dy = p.clientY - sy;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy) && new Date().getTime() - st < 800) {
+      goPage(curPage + (dx < 0 ? 1 : -1));
+    }
+  }, false);
+})();
+
 /* ---------- Dialog-Grundgeruest ---------- */
 function openSheet(html) {
   $('sheet').innerHTML = html;
@@ -602,12 +850,21 @@ function newTile() {
 function openEditor(i) {
   editIndex = i;
   draft = i < 0 ? newTile() : clone(config.tiles[i]);
+  if (i < 0) { draft.page = currentPage().id; }
   if (!draft.action) { draft.action = { type: 'open_app', value: '' }; }
   if (!draft.source) { draft.source = 'clock'; }
   if (!draft.folder) { draft.folder = '~/Pictures/StreamDeck'; }
   if (draft.kind === 'photos' && draft.source !== 'album') { draft.source = 'folder'; }
   if (!draft.interval) { draft.interval = 8; }
   drawEditor();
+}
+/* Naechste Kachel auf derselben Seite in Richtung dir (-1/1), sonst -1 */
+function neighbor(dir) {
+  var pg = pageOf(config.tiles[editIndex]);
+  for (var j = editIndex + dir; j >= 0 && j < config.tiles.length; j += dir) {
+    if (pageOf(config.tiles[j]) === pg) { return j; }
+  }
+  return -1;
 }
 function opts(list, sel) {
   var h = '';
@@ -687,7 +944,14 @@ function drawEditor() {
     h.push('<label class="lab" for="fSrc">Quelle</label><select class="inp" id="fSrc">' + opts(INFO_SOURCES, d.source) + '</select>');
   }
 
-  h.push('<label class="lab" for="fSize">Größe</label><select class="inp" id="fSize">' + opts(SIZES, (d.w || 1) + 'x' + (d.h || 1)) + '</select>');
+  var tp = [];
+  for (i = 0; i < config.pages.length; i++) { if (config.pages[i].kind === 'tiles') { tp.push({ id: config.pages[i].id, label: config.pages[i].title }); } }
+  if (tp.length > 1) {
+    h.push('<div class="cf"><div class="half"><label class="lab" for="fSize">Größe</label><select class="inp" id="fSize">' + opts(SIZES, (d.w || 1) + 'x' + (d.h || 1)) + '</select></div>' +
+      '<div class="half"><label class="lab" for="fPage">Seite</label><select class="inp" id="fPage">' + opts(tp, pageOf(d)) + '</select></div></div>');
+  } else {
+    h.push('<label class="lab" for="fSize">Größe</label><select class="inp" id="fSize">' + opts(SIZES, (d.w || 1) + 'x' + (d.h || 1)) + '</select>');
+  }
 
   if (d.kind === 'button') {
     h.push('<span class="lab">Symbol</span><div class="pick cf">');
@@ -704,8 +968,8 @@ function drawEditor() {
 
   h.push('<div class="row cf">');
   if (editIndex >= 0) {
-    h.push('<button class="btn ghost" data-do="left"' + (editIndex === 0 ? ' disabled' : '') + '>&#9664; Nach vorn</button>');
-    h.push('<button class="btn ghost" data-do="right"' + (editIndex >= config.tiles.length - 1 ? ' disabled' : '') + '>Nach hinten &#9654;</button>');
+    h.push('<button class="btn ghost" data-do="left"' + (neighbor(-1) < 0 ? ' disabled' : '') + '>&#9664; Nach vorn</button>');
+    h.push('<button class="btn ghost" data-do="right"' + (neighbor(1) < 0 ? ' disabled' : '') + '>Nach hinten &#9654;</button>');
   }
   if (d.kind === 'button') { h.push('<button class="btn ghost" data-do="test">Testen</button>'); }
   h.push('</div><div class="row cf">');
@@ -723,11 +987,13 @@ function readForm() {
   if ((f = $('fSrc'))) { draft.source = f.value; }
   if ((f = $('fFolder'))) { draft.folder = f.value; }
   if ((f = $('fInt'))) { draft.interval = parseInt(f.value, 10); }
+  if ((f = $('fPage'))) { draft.page = f.value; }
   if ((f = $('fSize'))) { draft.w = parseInt(f.value.charAt(0), 10); draft.h = parseInt(f.value.charAt(2), 10); }
   if ((f = $('fAlbum')) && f.value) { draft.albumId = f.value; draft.album = albumName(f.value) || draft.album; }
 }
 function cleanTile(d) {
   var t = { id: d.id, kind: d.kind, label: d.label || 'Ohne Namen', icon: d.icon, color: d.color };
+  if (d.page && d.page !== firstTilesPage()) { t.page = d.page; }
   if (d.w > 1) { t.w = d.w; }
   if (d.h > 1) { t.h = d.h; }
   if (d.kind === 'button') { t.action = { type: d.action.type, value: d.action.value }; }
@@ -735,7 +1001,7 @@ function cleanTile(d) {
   if (d.kind === 'volume') { t.icon = 'volume'; }
   if (d.kind === 'photos') {
     t.icon = 'image'; t.interval = d.interval;
-    if (d.source === 'album' && d.albumId) { t.source = 'album'; t.albumId = d.albumId; t.album = d.album || ''; }
+    if (d.source === 'album') { t.source = 'album'; t.albumId = d.albumId || ''; t.album = d.album || ''; }
     else { t.folder = d.folder; }
   }
   return t;
@@ -767,7 +1033,7 @@ $('sheet').addEventListener('change', function (e) {
   if (id === 'fAlbum') { resetPhotoTiles(); drawPreview(); return; }
   if (id === 'fKind') {
     draft.kind = e.target.value;
-    if (editIndex < 0 && draft.label === 'Neuer Button' && draft.kind === 'photos') { draft.label = 'Fotos'; draft.color = '#2b2f3a'; }
+    if (editIndex < 0 && draft.label === 'Neuer Button' && draft.kind === 'photos') { draft.label = 'Fotos'; draft.color = '#2b2f3a'; draft.source = 'album'; }
     drawEditor();
   }
   else if (id === 'fType') {
@@ -786,7 +1052,7 @@ $('sheet').addEventListener('click', function (e) {
   el = closestAttr(e.target, 'data-do', $('sheet'));
   if (!el || el.disabled) { return; }
   var act = el.getAttribute('data-do');
-  if (act !== 'del') { delArmed = false; }
+  if (act !== 'del' && act !== 'reset' && act !== 'pgdel') { delArmed = false; }
   if (draft) { readForm(); }
   if (act === 'cancel' || act === 'close') { closeSheet(); return; }
   if (act === 'test') { Backend.run(draft.action, draft.label + ' (Test)'); return; }
@@ -802,8 +1068,8 @@ $('sheet').addEventListener('click', function (e) {
     Backend.saveConfig(config); closeSheet(); render(); toast('Gelöscht', gone.label, ''); return;
   }
   if (act === 'left' || act === 'right') {
-    var j = editIndex + (act === 'left' ? -1 : 1);
-    if (j < 0 || j >= config.tiles.length) { return; }
+    var j = neighbor(act === 'left' ? -1 : 1);
+    if (j < 0) { return; }
     var tmp = config.tiles[j]; config.tiles[j] = config.tiles[editIndex]; config.tiles[editIndex] = tmp;
     editIndex = j; Backend.saveConfig(config); render(); drawEditor(); return;
   }
@@ -811,10 +1077,22 @@ $('sheet').addEventListener('click', function (e) {
     try {
       var c = JSON.parse($('fJson').value);
       if (!c || !c.tiles || !c.tiles.length) { throw new Error('tiles fehlt'); }
-      if (!c.settings) { c.settings = clone(DEFAULT_CONFIG.settings); }
-      config = c; Backend.saveConfig(config); closeSheet(); render(); toast('Konfiguration übernommen', c.tiles.length + ' Kacheln', '');
+      config = normConfig(c); Backend.saveConfig(config); closeSheet(); render(); toast('Konfiguration übernommen', c.tiles.length + ' Kacheln', '');
     } catch (err) { $('jsonErr').textContent = 'Das ist kein gültiges JSON mit "tiles": ' + err.message; }
     return;
+  }
+  if (act === 'pgadd' || act === 'pgspot' || act === 'pgdel') {
+    if (act === 'pgadd') { config.pages.push({ id: 'p' + new Date().getTime(), title: 'Seite ' + (config.pages.length + 1), kind: 'tiles' }); }
+    if (act === 'pgspot') { config.pages.push({ id: 'spotify', title: 'Spotify', kind: 'spotify' }); }
+    if (act === 'pgdel') {
+      var gi = parseInt(el.getAttribute('data-pg'), 10), gone2 = config.pages[gi];
+      if (!delArmed) { delArmed = true; el.textContent = 'Sicher?'; return; }
+      delArmed = false;
+      config.pages.splice(gi, 1);
+      for (var q = 0; q < config.tiles.length; q++) { if (config.tiles[q].page === gone2.id) { delete config.tiles[q].page; } }
+      curPage = 0;
+    }
+    Backend.saveConfig(config); render(); openConfig(); return;
   }
   if (act === 'select') {
     var ta = $('fJson'); ta.focus(); ta.setSelectionRange(0, ta.value.length);
@@ -842,10 +1120,28 @@ function openConfig() {
   h.push('<p class="hint" id="jsonErr" style="color:#ff8a9b"></p>');
   h.push('<div class="cf"><div class="half"><label class="lab" for="fCols">Spalten quer</label><select class="inp" id="fCols">' + colOpts(config.settings.columns) + '</select></div>');
   h.push('<div class="half"><label class="lab" for="fColsP">Spalten hochkant</label><select class="inp" id="fColsP">' + colOpts(config.settings.columnsPortrait) + '</select></div></div>');
+  h.push('<span class="lab">Seiten</span>' + pagesEditor());
   h.push('<p class="hint">Dieses Gerät: ' + esc(iosVersion()) + '</p>');
   h.push('<div class="row cf"><button class="btn ghost" data-do="select">Alles markieren</button><button class="btn red" data-do="reset">Zurücksetzen</button>');
   h.push('<span class="right"><button class="btn ghost" data-do="close">Schließen</button><button class="btn pri" data-do="apply">Übernehmen</button></span></div>');
   openSheet(h.join(''));
+}
+function pagesEditor() {
+  var h = [], i, hasSpotify = false, st = spotify.status || {};
+  for (i = 0; i < config.pages.length; i++) {
+    var pg = config.pages[i], n = 0, k;
+    if (pg.kind === 'spotify') { hasSpotify = true; }
+    for (k = 0; k < config.tiles.length; k++) { if (pageOf(config.tiles[k]) === pg.id) { n++; } }
+    h.push('<div class="cf" style="margin-bottom:8px"><div class="half"><input class="inp" id="pgName' + i + '" maxlength="16" value="' + esc(pg.title) + '"></div>' +
+      '<div class="half" style="line-height:44px;color:#9aa0ad;font-size:14px">' +
+      (pg.kind === 'tiles' ? n + ' Kacheln' : esc((PAGE_KINDS[pg.kind] || {}).label || pg.kind)) +
+      (pg.kind === 'spotify' && !st.configured ? ' · nicht eingerichtet (README)' : '') +
+      (i > 0 ? '<button class="btn red right" style="margin:2px 0 0" data-do="pgdel" data-pg="' + i + '">Entfernen</button>' : '') + '</div></div>');
+  }
+  h.push('<div class="row cf" style="margin-top:4px"><button class="btn ghost" data-do="pgadd">Kachelseite hinzufügen</button>' +
+    (hasSpotify ? '' : '<button class="btn ghost" data-do="pgspot">Spotify-Seite hinzufügen</button>') + '</div>');
+  h.push('<p class="hint">Zwischen Seiten wechselst du mit den Tabs oben oder durch Wischen. Kacheln einer entfernten Seite wandern auf die erste Seite.</p>');
+  return h.join('');
 }
 function colOpts(sel) {
   var o = [];
@@ -853,6 +1149,13 @@ function colOpts(sel) {
   return opts(o, '' + sel);
 }
 $('sheet').addEventListener('change', function (e) {
+  var m = /^pgName(\d+)$/.exec(e.target.id);
+  if (m && config.pages[+m[1]]) {
+    config.pages[+m[1]].title = e.target.value || 'Seite';
+    Backend.saveConfig(config); render();
+    $('fJson').value = JSON.stringify(config, null, 2);
+    return;
+  }
   if (e.target.id === 'fCols' || e.target.id === 'fColsP') {
     config.settings[e.target.id === 'fCols' ? 'columns' : 'columnsPortrait'] = parseInt(e.target.value, 10);
     Backend.saveConfig(config); render();
@@ -874,6 +1177,10 @@ var resizeTimer = null;
 function onResize() { clearTimeout(resizeTimer); resizeTimer = setTimeout(render, 120); }
 window.addEventListener('resize', onResize, false);
 window.addEventListener('orientationchange', onResize, false);
+function inScroll(el) {
+  while (el && el.nodeType === 1) { if (hasClass(el, 'scroll')) { return true; } el = el.parentNode; }
+  return false;
+}
 /* iOS 11.3+ macht Touch-Listener am document passiv: ausdruecklich passive:false setzen */
 var noPassive = false;
 try {
@@ -881,7 +1188,7 @@ try {
 } catch (e) { noPassive = false; }
 document.addEventListener('touchmove', function (e) {
   /* Gummiband-Scrollen der ganzen Seite im Vollbild verhindern, Dialoge duerfen scrollen */
-  if (!hasClass($('ov'), 'show') && document.body.scrollHeight <= window.innerHeight) { e.preventDefault(); }
+  if (!hasClass($('ov'), 'show') && document.body.scrollHeight <= window.innerHeight && !inScroll(e.target)) { e.preventDefault(); }
 }, noPassive);
 
 /* ---------- Diashow ---------- */
@@ -924,7 +1231,21 @@ $('showR').addEventListener('click', function () { showStep(1); showUi(); }, fal
 $('showM').addEventListener('click', showUi, false);
 $('showX').addEventListener('click', closeShow, false);
 
-Backend.loadConfig(function (c) { config = c; render(); });
+Backend.loadConfig(function (c) {
+  config = normConfig(c);
+  /* Zuletzt offene Seite wiederherstellen */
+  var last = null, v, i;
+  try { last = window.localStorage.getItem('streamdeck.page'); } catch (e) {}
+  v = visiblePages();
+  for (i = 0; i < v.length; i++) { if (v[i].id === last) { curPage = i; } }
+  render();
+  Backend.spotifyStatus(function (st) {
+    spotify.status = st || {};
+    v = visiblePages();
+    for (i = 0; i < v.length; i++) { if (v[i].id === last) { curPage = i; } }
+    render();
+  });
+});
 })();
 </script>
 </body>

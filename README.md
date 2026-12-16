@@ -9,9 +9,11 @@ StreamDeck/
 ├── start.command        Doppelklick startet alles
 ├── server.py            Python/Flask-Server (Aktionen, Live-Werte, Fotos)
 ├── photos_library.py    Bilder aus der Fotos-App (Export per AppleScript)
-├── requirements.txt     flask, flask-sock
+├── spotify_api.py       Spotify-Playlists über die Web API (optional)
+├── requirements.txt     flask, flask-sock, certifi
+├── spotify.json         deine Spotify-Client-ID (optional, nicht im Repo)
 ├── default_config.json  Beispielkacheln für den ersten Start
-├── config.json          deine Kacheln (entsteht beim ersten Speichern, nicht im Repo)
+├── config.json          deine Kacheln und Seiten (entsteht beim ersten Speichern, nicht im Repo)
 └── public/
     ├── index.html       Oberfläche fürs iPad (ES5, läuft auf iOS 12)
     └── backend.js       Verbindung zum Mac (WebSocket, sonst Polling)
@@ -49,7 +51,7 @@ Damit die Adresse gleich bleibt, im Router dem Mac eine feste IP zuweisen (bei d
 
 ## Fotoalbum
 
-Die Fotokachel zeigt eine Diashow. Im Bearbeiten-Dialog wählst du unter **Bilder aus**:
+Die Fotokachel zeigt eine Diashow, standardmäßig aus der **Fotos-App**. Einmalig einrichten: **Bearbeiten** → Fotokachel antippen → unter **Album** dein Album wählen → **Speichern**. Einen Ordner brauchst du dafür nicht. Unter **Bilder aus** gibt es zwei Quellen:
 
 - **Fotos-App (Album):** ein Album aus deiner Fotos-Mediathek, auch Alben in Ordnern. Tipp: Lege in der Fotos-App ein eigenes Album „Stream Deck“ an und ziehe die gewünschten Bilder hinein.
 - **Ordner auf dem Mac:** z. B. `~/Pictures/StreamDeck`. JPG, PNG und HEIC gehen.
@@ -60,6 +62,39 @@ So funktioniert das Album: Der Mac exportiert die Bilder per AppleScript aus der
 - **iCloud-Fotos:** Ist „Mac-Speicher optimieren“ eingeschaltet, liegen viele Bilder nur als Vorschau auf dem Mac. Die Fotos-App lädt sie beim Export selbst aus iCloud; das braucht Internet und dauert länger. Klappt es nicht, wird das Bild übersprungen und eine Stunde später erneut versucht.
 - Den Zwischenordner `.cache/` kannst du jederzeit löschen, er wird neu aufgebaut.
 
+## Seiten
+
+Oben neben „Stream Deck“ stehen Tabs, sobald es mehr als eine Seite gibt; du kannst auch nach links oder rechts wischen. Unter **Config → Seiten** benennst du Seiten um, fügst weitere Kachelseiten hinzu oder entfernst sie. Im Bearbeiten-Dialog einer Kachel wählst du unter **Seite**, wo sie liegt.
+
+In der `config.json` steht das so: `"pages": [{"id": "main", "title": "Start", "kind": "tiles"}, {"id": "spotify", "title": "Spotify", "kind": "spotify"}]`, und eine Kachel auf einer weiteren Seite hat `"page": "<id>"`.
+
+## Spotify-Seite (optional)
+
+Die Spotify-Seite zeigt den aktuellen Song mit Cover und Steuerung (Zufall, Zurück, Play/Pause, Weiter) und daneben deine Playlists. Ein Tipp auf eine Playlist spielt sie in der Spotify-App auf dem Mac.
+
+Song und Steuerung kommen per AppleScript direkt aus der Spotify-App. **Die Playlists** gibt es nur über die Spotify Web API, und dafür brauchst du einmalig eine eigene Developer-App. Ohne sie bleibt die Spotify-Seite ausgeblendet, sonst ändert sich nichts.
+
+Voraussetzung: Spotify verlangt seit Februar 2026 für solche privaten Developer-Apps ein **Spotify-Premium-Konto**.
+
+1. Auf dem Mac <https://developer.spotify.com/dashboard> öffnen und mit deinem Spotify-Konto anmelden (beim ersten Mal die Bedingungen bestätigen).
+2. **Create app** wählen und ausfüllen:
+   - App name: `Stream Deck`, App description: `iPad Stream Deck`
+   - Redirect URI: `http://127.0.0.1:8080/api/spotify/callback` eintragen und **Add** drücken (genau so, mit `127.0.0.1`, nicht `localhost`; bei anderem Port die Zahl anpassen)
+   - Bei „Which API/SDKs are you planning to use?“ **Web API** ankreuzen, Bedingungen bestätigen, **Save**.
+3. In der App auf **Settings** gehen und die **Client ID** kopieren. Ein Client Secret brauchst du nicht.
+4. Im Terminal (die ID einsetzen):
+   ```
+   echo '{"client_id": "HIER_DEINE_CLIENT_ID"}' > ~/StreamDeck/spotify.json
+   ```
+5. Server neu starten (Terminalfenster schließen, `start.command` erneut öffnen). Auf dem iPad erscheint jetzt der Tab **Spotify**.
+6. Dort auf **Mit Spotify verbinden** tippen. Auf dem Mac öffnet sich der Browser mit der Spotify-Anmeldung: anmelden und **Zustimmen**. Danach steht dort „Mit Spotify verbunden“, und die Playlists erscheinen auf dem iPad.
+
+Die Anmeldung bleibt gespeichert (Datei `.spotify_token.json`, nicht im Repo). Zum Abmelden diese Datei löschen.
+
+Meldet die Seite „Spotify verweigert den Zugriff (403)“: Im Developer-Dashboard in deiner App unter **User Management** deinen Namen und die E-Mail deines Spotify-Kontos eintragen, und prüfen, ob das Konto Premium hat.
+
+Einzelne Playlists, Alben oder Songs kannst du auch auf normale Kacheln legen: Aktion **Spotify abspielen** und als Wert den Link aus Spotify (**Teilen → Link kopieren**). Das geht auch ohne Developer-App.
+
 ## Aktionen
 
 | Typ | Beispiel-Wert |
@@ -68,7 +103,8 @@ So funktioniert das Album: Der Mac exportiert die Bilder per AppleScript aus der
 | App öffnen | `Spotify` |
 | URL öffnen | `https://www.youtube.com` |
 | Lautstärke | `up`, `down`, `mute` oder eine Zahl `0`–`100` |
-| Medien (Spotify) | `playpause`, `next`, `previous` |
+| Medien (Spotify) | `playpause`, `next`, `previous`, `shuffle` |
+| Spotify abspielen | `https://open.spotify.com/playlist/…` oder `spotify:album:…` |
 | Terminal-Befehl | `say "Hallo"` |
 | AppleScript | `tell application "Finder" to make new Finder window` |
 

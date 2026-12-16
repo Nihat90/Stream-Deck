@@ -4,6 +4,18 @@
     "columns": 5,
     "columnsPortrait": 4
   },
+  "pages": [
+    {
+      "id": "main",
+      "title": "Start",
+      "kind": "tiles"
+    },
+    {
+      "id": "spotify",
+      "title": "Spotify",
+      "kind": "spotify"
+    }
+  ],
   "tiles": [
     {
       "id": "t1",
@@ -141,8 +153,8 @@
       "label": "Fotos",
       "icon": "image",
       "color": "#2b2f3a",
-      "folder": "~/Pictures/StreamDeck",
-      "interval": 8
+      "interval": 8,
+      "source": "album"
     }
   ]
 }

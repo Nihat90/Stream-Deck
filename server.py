@@ -19,6 +19,8 @@ from urllib.parse import quote
 from flask import Flask, abort, jsonify, request, send_file, send_from_directory
 from flask_sock import Sock
 
+import prayer
+
 BASE = os.path.dirname(os.path.abspath(__file__))
 PUBLIC = os.path.join(BASE, "public")
 CONFIG_FILE = os.path.join(BASE, "config.json")
@@ -31,6 +33,7 @@ DEFAULT_PHOTO_FOLDER = "~/Pictures/StreamDeck"
 
 app = Flask(__name__, static_folder=None)
 sock = Sock(app)
+app.register_blueprint(prayer.bp)  # Gebetszeiten: /api/prayer...
 lock = threading.Lock()
 clients = set()
 state = {"volume": 0, "muted": False, "cpu": 0, "playing": False,

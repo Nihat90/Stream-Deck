@@ -38,9 +38,10 @@ input,textarea{-webkit-user-select:text;user-select:text}
 @media (max-width:640px){.pill{display:none}.btn{padding:0 12px}}
 
 /* Kachel-Raster */
-.grid{margin:0 auto;padding:6px 0}
-.cell{float:left;padding:6px}
-.tile{position:relative;width:100%;padding-top:100%;border-radius:16px;overflow:hidden;background:#2b2f3a;color:#fff;
+/* Kacheln liegen absolut im Raster; Position und Groesse rechnet render() aus (auch 2x1, 1x2, 2x2) */
+.grid{position:relative;margin:6px auto}
+.cell{position:absolute;padding:6px}
+.tile{position:relative;width:100%;height:100%;border-radius:16px;overflow:hidden;background:#2b2f3a;color:#fff;
  box-shadow:inset 0 -4px 0 rgba(0,0,0,.22),0 2px 6px rgba(0,0,0,.45);
  -webkit-transition:-webkit-transform .08s;transition:transform .08s;cursor:pointer}
 .tile.down{-webkit-transform:scale(.93);transform:scale(.93)}
@@ -92,7 +93,7 @@ textarea.inp{height:auto;padding:10px 12px;font-family:Menlo,Courier,monospace;f
 .pick svg{display:block;width:24px;height:24px}
 .sw{cursor:pointer;float:left;width:40px;height:40px;border-radius:20px;margin:0 8px 8px 0;border:3px solid #171920;box-shadow:0 0 0 1px #3a3f4c}
 .sw.sel{box-shadow:0 0 0 3px #fff}
-.prev{width:132px;margin:16px auto 0}
+.prev{width:132px;height:132px;margin:16px auto 0}
 .row{margin-top:20px}
 .row .btn{margin:0 8px 8px 0}
 .right{float:right}.right .btn{margin:0 0 8px 8px}
@@ -211,6 +212,10 @@ var ACTION_TYPES = [
   { id: 'applescript', label: 'AppleScript',           ph: 'tell application "Music" to playpause', help: 'Wird mit osascript ausgeführt.' }
 ];
 var INTERVALS = [3, 5, 8, 15, 30, 60];
+var SIZES = [
+  { id: '1x1', label: 'Normal (1x1)' }, { id: '2x1', label: 'Breit (2x1)' },
+  { id: '1x2', label: 'Hoch (1x2)' }, { id: '2x2', label: 'Groß (2x2)' }
+];
 var INFO_SOURCES = [
   { id: 'clock', label: 'Uhrzeit und Datum' },
   { id: 'cpu', label: 'CPU-Auslastung' },
@@ -398,9 +403,46 @@ function tileInner(t) {
   return '<div class="in"><span class="ico">' + svg(t.icon) + '</span><span class="lbl">' + esc(t.label) + '</span></div>' + badge;
 }
 
-function tileHtml(t, i, size) {
+/* Breite/Hoehe einer Kachel in Rasterfeldern (t.w, t.h; fehlt = 1) */
+function span(t, cols) {
+  return { w: Math.max(1, Math.min(cols, parseInt(t.w, 10) || 1)), h: Math.max(1, Math.min(2, parseInt(t.h, 10) || 1)) };
+}
+/* Kacheln der Reihe nach auf das erste freie Feld legen, in das sie passen.
+   Liefert pro Kachel {c, r} und die Zahl der Zeilen. */
+function pack(spans, cols) {
+  var used = [], pos = [], rows = 0, i, r, c;
+  function isFree(r0, c0, w, h) {
+    for (var y = r0; y < r0 + h; y++) {
+      for (var x = c0; x < c0 + w; x++) { if (used[y] && used[y][x]) { return false; } }
+    }
+    return true;
+  }
+  for (i = 0; i < spans.length; i++) {
+    var s = spans[i], done = false;
+    for (r = 0; !done; r++) {
+      for (c = 0; c + s.w <= cols; c++) {
+        if (isFree(r, c, s.w, s.h)) {
+          for (var y = r; y < r + s.h; y++) {
+            if (!used[y]) { used[y] = []; }
+            for (var x = c; x < c + s.w; x++) { used[y][x] = true; }
+          }
+          pos.push({ c: c, r: r }); rows = Math.max(rows, r + s.h); done = true; break;
+        }
+      }
+    }
+  }
+  return { pos: pos, rows: rows };
+}
+
+function cellStyle(p, s, size) {
+  /* Grosse Kacheln bekommen groessere Schrift, damit Uhr, Song usw. mitwachsen */
+  var k = Math.min(s.w, s.h);
+  return 'left:' + (p.c * size) + 'px;top:' + (p.r * size) + 'px;width:' + (s.w * size) + 'px;height:' + (s.h * size) + 'px' +
+    (k > 1 ? ';font-size:' + (((size - 12) / 9) * (1 + (k - 1) * 0.8)).toFixed(2) + 'px' : '');
+}
+function tileHtml(t, i, style) {
   var col = t.color || '#2b2f3a';
-  return '<div class="cell" style="width:' + size + 'px"><div class="tile" data-i="' + i + '" style="background:' + esc(col) +
+  return '<div class="cell" style="' + style + '"><div class="tile" data-i="' + i + '" style="background:' + esc(col) +
     ';color:' + inkFor(col) + '">' + tileInner(t) + '</div></div>';
 }
 
@@ -410,20 +452,24 @@ function render() {
   var h = window.innerHeight || document.documentElement.clientHeight;
   var cols = (w < h ? config.settings.columnsPortrait : config.settings.columns) || 4;
   if (w < 520) { cols = Math.min(cols, 3); }
-  var count = tiles.length + (editMode ? 1 : 0);
-  var rows = Math.max(1, Math.ceil(count / cols));
+  var idx = [], spans = [], i;
+  for (i = 0; i < tiles.length; i++) { idx.push(i); spans.push(span(tiles[i], cols)); }
+  if (editMode) { spans.push({ w: 1, h: 1 }); }
+  var lay = pack(spans, cols);
+  var rows = Math.max(1, lay.rows);
   var byWidth = Math.floor((w - 12) / cols);
   var byHeight = Math.floor((h - 60 - 12 - 40) / rows);
   tileSize = byHeight >= 120 ? Math.min(byWidth, byHeight) : byWidth;
 
   var html = [];
-  for (var i = 0; i < tiles.length; i++) { html.push(tileHtml(tiles[i], i, tileSize)); }
+  for (i = 0; i < idx.length; i++) { html.push(tileHtml(tiles[idx[i]], idx[i], cellStyle(lay.pos[i], spans[i], tileSize))); }
   if (editMode) {
-    html.push('<div class="cell" style="width:' + tileSize + 'px"><div class="tile add" data-i="new"><div class="in">' +
+    html.push('<div class="cell" style="' + cellStyle(lay.pos[idx.length], spans[idx.length], tileSize) + '"><div class="tile add" data-i="new"><div class="in">' +
       '<span class="ico">' + svg('plus') + '</span><span class="lbl">Hinzufügen</span></div></div></div>');
   }
   var grid = $('grid');
   grid.style.width = (tileSize * cols) + 'px';
+  grid.style.height = (tileSize * rows) + 'px';
   grid.style.fontSize = ((tileSize - 12) / 9).toFixed(2) + 'px';
   grid.innerHTML = html.join('');
   $('wrap').className = editMode ? 'editing' : '';
@@ -626,18 +672,22 @@ function drawEditor() {
     if (d.source === 'album') {
       h.push('<label class="lab" for="fAlbum">Album</label><select class="inp" id="fAlbum">' + albumOpts(d) + '</select>' +
         '<p class="hint" id="albumHint">' + esc(albums.msg) + '</p>');
-      if (!albums.list && !albums.loading) { loadAlbums(); }
+      if (!albums.list && !albums.loading) { albums.loading = true; setTimeout(loadAlbums, 0); }
     } else {
       h.push('<label class="lab" for="fFolder">Ordner auf dem Mac</label>' +
         '<input class="inp" id="fFolder" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="~/Pictures/StreamDeck" value="' + esc(d.folder) + '">');
     }
-    h.push('<label class="lab" for="fFiles">Zum Ausprobieren: Bilder von diesem Gerät</label>' +
-      '<input class="inp" id="fFiles" type="file" accept="image/*" multiple style="padding-top:9px">' +
-      '<p class="hint">Nur für diese Vorschau und nicht gespeichert. Später zeigt die Kachel die Bilder aus dem Mac-Ordner.' +
-      (testPhotos.length ? ' Gerade gewählt: ' + testPhotos.length + ' Bilder.' : '') + '</p>');
+    if (!window.SD_LIVE) {
+      h.push('<label class="lab" for="fFiles">Zum Ausprobieren: Bilder von diesem Gerät</label>' +
+        '<input class="inp" id="fFiles" type="file" accept="image/*" multiple style="padding-top:9px">' +
+        '<p class="hint">Nur für diese Vorschau und nicht gespeichert. Mit dem Mac-Server zeigt die Kachel die Bilder aus der Fotos-App oder dem Mac-Ordner.' +
+        (testPhotos.length ? ' Gerade gewählt: ' + testPhotos.length + ' Bilder.' : '') + '</p>');
+    }
   } else if (d.kind === 'info') {
     h.push('<label class="lab" for="fSrc">Quelle</label><select class="inp" id="fSrc">' + opts(INFO_SOURCES, d.source) + '</select>');
   }
+
+  h.push('<label class="lab" for="fSize">Größe</label><select class="inp" id="fSize">' + opts(SIZES, (d.w || 1) + 'x' + (d.h || 1)) + '</select>');
 
   if (d.kind === 'button') {
     h.push('<span class="lab">Symbol</span><div class="pick cf">');
@@ -673,10 +723,13 @@ function readForm() {
   if ((f = $('fSrc'))) { draft.source = f.value; }
   if ((f = $('fFolder'))) { draft.folder = f.value; }
   if ((f = $('fInt'))) { draft.interval = parseInt(f.value, 10); }
+  if ((f = $('fSize'))) { draft.w = parseInt(f.value.charAt(0), 10); draft.h = parseInt(f.value.charAt(2), 10); }
   if ((f = $('fAlbum')) && f.value) { draft.albumId = f.value; draft.album = albumName(f.value) || draft.album; }
 }
 function cleanTile(d) {
   var t = { id: d.id, kind: d.kind, label: d.label || 'Ohne Namen', icon: d.icon, color: d.color };
+  if (d.w > 1) { t.w = d.w; }
+  if (d.h > 1) { t.h = d.h; }
   if (d.kind === 'button') { t.action = { type: d.action.type, value: d.action.value }; }
   if (d.kind === 'info') { t.source = d.source; t.icon = d.source === 'cpu' ? 'cpu' : (d.source === 'nowplaying' ? 'music' : 'clock'); }
   if (d.kind === 'volume') { t.icon = 'volume'; }
@@ -690,8 +743,9 @@ function cleanTile(d) {
 function drawPreview() {
   var p = $('prev');
   if (!p) { return; }
-  var t = cleanTile(draft);
-  p.style.fontSize = (132 / 9).toFixed(2) + 'px';
+  var t = cleanTile(draft), s = span(t, 2), u = s.w > 1 && s.h > 1 ? 100 : 132;
+  p.style.fontSize = (u / 9 * (1 + (Math.min(s.w, s.h) - 1) * 0.8)).toFixed(2) + 'px';
+  p.style.width = (s.w * u) + 'px'; p.style.height = (s.h * u) + 'px';
   p.innerHTML = '<div class="tile" style="background:' + esc(t.color) + ';color:' + inkFor(t.color) + '">' + tileInner(t) + '</div>';
   updateLive();
   if ($('cmdPrev')) { $('cmdPrev').textContent = macCommand(t.action); }

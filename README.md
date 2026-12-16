@@ -74,6 +74,8 @@ So funktioniert das Album: Der Mac exportiert die Bilder per AppleScript aus der
 
 Kacheln bearbeitest du direkt auf dem iPad über **Bearbeiten**; gespeichert wird in `config.json` auf dem Mac.
 
+Jede Kachel kann unter **Größe** auf Normal (1x1), Breit (2x1), Hoch (1x2) oder Groß (2x2) gestellt werden; in der `config.json` steht das als `"w": 2` und `"h": 2`. Die Kacheln werden der Reihe nach in das erste freie Feld gelegt, in das sie passen, so bleiben keine Lücken.
+
 ## Sicherheit
 
 Jedes Gerät in deinem WLAN, das die Adresse kennt, kann Buttons auslösen, auch Terminal-Befehle. Nutze das nur im eigenen Heimnetz, nicht in öffentlichen WLANs.

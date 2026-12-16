@@ -35,6 +35,14 @@
     var mac = api.mac;
     var ws = null, wsOk = false, wsFails = 0, pollTimer = null, retryTimer = null;
     var pending = {}, seq = 0;
+    /* Ruhemodus oder Seite im Hintergrund: dem Mac Bescheid geben, dann fragt er nichts ab */
+    var napping = false, idleSent = null;
+    function isIdle() { return napping || !!document.hidden; }
+    function sendIdle() {
+      var idle = isIdle();
+      if (!ws || !wsOk || idleSent === idle) { return; }
+      try { ws.send(JSON.stringify({ type: 'idle', idle: idle })); idleSent = idle; } catch (e) { /* onclose folgt */ }
+    }
     var photoCache = {};   // folder -> { list: [], at: ms, loading: bool }
 
     var build = null;
@@ -71,8 +79,9 @@
     function startPolling() {
       if (pollTimer) { return; }
       pollTimer = setInterval(function () {
+        if (isIdle()) { return; }  /* im Ruhemodus nichts abfragen */
         xhr('GET', '/api/state', undefined, function (err, s) { if (!err) { applyState(s); } });
-      }, 2000);
+      }, 4000);
     }
     function stopPolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
 
@@ -80,7 +89,7 @@
     function connect() {
       if (!window.WebSocket) { startPolling(); return; }
       try { ws = new WebSocket('ws://' + location.host + '/ws'); } catch (e) { wsFails++; schedule(); return; }
-      ws.onopen = function () { wsOk = true; wsFails = 0; stopPolling(); };
+      ws.onopen = function () { wsOk = true; wsFails = 0; idleSent = null; stopPolling(); if (isIdle()) { sendIdle(); } else { idleSent = false; } };
       ws.onmessage = onMessage;
       ws.onclose = function () {
         if (wsOk) { api.toast('Verbindung getrennt', 'Verbinde neu …', ''); }
@@ -96,10 +105,13 @@
     /* iPad wacht auf: Verbindung sofort pruefen */
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden && !wsOk) { wsFails = 0; clearTimeout(retryTimer); connect(); }
+      sendIdle();
     }, false);
     connect();
 
     return {
+      /* index.html meldet den Ruhemodus (true) bzw. das Aufwachen (false) */
+      idle: function (on) { napping = !!on; sendIdle(); },
       loadConfig: function (cb) {
         xhr('GET', '/api/config', undefined, function (err, cfg) {
           if (err || !cfg || !cfg.tiles) {

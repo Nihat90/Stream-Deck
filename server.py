@@ -5,6 +5,7 @@ Startet einen Webserver im WLAN, liefert die iPad-Oberflaeche aus (Ordner public
 speichert die Kacheln in config.json, fuehrt Aktionen auf dem Mac aus und schickt
 Live-Werte (CPU, Lautstaerke, Spotify/YouTube Music) per WebSocket an das iPad.
 """
+import copy
 import hashlib
 import json
 import os
@@ -48,7 +49,10 @@ sock = Sock(app)
 app.register_blueprint(prayer.bp)  # Gebetszeiten: /api/prayer...
 app.register_blueprint(football.bp)  # Laufschrift naechstes Spiel: /api/football
 lock = threading.Lock()
-clients = set()
+clients = set()        # offene WebSocket-Verbindungen
+idle_clients = set()   # davon im Ruhemodus (schwarzer Bildschirm) oder im Hintergrund
+poll_wake = threading.Event()  # weckt die Live-Abfrage sofort (neues iPad, Aufwachen)
+xhr_seen = {"at": 0.0}  # letzte Abfrage per XHR (Rueckfall ohne WebSocket)
 state = {"volume": 0, "muted": False, "cpu": 0, "playing": False,
          "title": "", "artist": "", "pos": 0, "len": 0, "spotify": False, "art": "", "shuffle": False,
          "source": "spotify", "output": ""}
@@ -95,12 +99,21 @@ def lan_ip():
 
 
 # ---------------------------------------------------------------- Konfiguration
+_cfg_cache = {"key": None, "cfg": None}
+
+
 def load_config():
+    """Liest config.json nur neu, wenn sich die Datei geaendert hat (wird oft gebraucht)."""
     for path in (CONFIG_FILE, DEFAULT_CONFIG_FILE):
         try:
+            st = os.stat(path)
+            key = (path, st.st_mtime_ns, st.st_size)
+            if _cfg_cache["key"] == key:
+                return copy.deepcopy(_cfg_cache["cfg"])
             with open(path, encoding="utf-8") as f:
                 cfg = json.load(f)
             if isinstance(cfg, dict) and isinstance(cfg.get("tiles"), list):
+                _cfg_cache.update(key=key, cfg=copy.deepcopy(cfg))
                 return cfg
         except (OSError, ValueError):
             continue
@@ -306,12 +319,29 @@ def read_cpu():
     return round(min(100.0, total / (os.cpu_count() or 1)), 1)
 
 
+# Sparsam abfragen: Jede Abfrage startet kleine Programme (osascript, ps, SwitchAudioSource).
+# Frueher lief das alle 2 Sekunden rund um die Uhr, auch nachts ohne iPad, und hielt den Mac warm.
+POLL_PLAYING = 3   # Sekunden, solange Musik laeuft (die Songzeit zaehlt das iPad selbst weiter)
+POLL_QUIET = 8     # Sekunden, wenn nichts laeuft
+SLOW_EVERY = 30    # Tonausgang nur alle 30 Sekunden pruefen (nach einem Umschalten sofort)
+_slow = {"at": 0.0}
+
+
+def wants_cpu():
+    """CPU nur messen, wenn es eine CPU-Kachel gibt."""
+    return any(t.get("source") == "cpu" for t in load_config().get("tiles", []) if isinstance(t, dict))
+
+
 def poll_state():
     new = {}
-    try:
-        new["cpu"] = read_cpu()
-    except Exception:
-        pass
+    slow = time.time() - _slow["at"] >= SLOW_EVERY
+    if slow:
+        _slow["at"] = time.time()
+    if wants_cpu():
+        try:
+            new["cpu"] = read_cpu()
+        except Exception:
+            pass
     try:
         vol, muted = osascript("set v to get volume settings\n"
                                "return ((output volume of v) as string) & \",\" & ((output muted of v) as string)").split(",")
@@ -349,10 +379,11 @@ def poll_state():
                                   os.path.getmtime(os.path.join(PUBLIC, "backend.js")))
     except OSError:
         pass
-    try:
-        new["output"] = audio.current()
-    except Exception:
-        pass
+    if slow:
+        try:
+            new["output"] = audio.current()
+        except Exception:
+            pass
     with lock:
         state.update(new)
         snapshot = dict(state)
@@ -369,13 +400,62 @@ def broadcast(msg):
             clients.discard(ws)
 
 
+def active_clients():
+    """Schaut gerade ein iPad hin? (verbunden und nicht im Ruhemodus)"""
+    return bool(clients - idle_clients) or time.time() - xhr_seen["at"] < 15
+
+
 def state_loop():
+    """Fragt Lautstaerke, Song usw. nur ab, solange ein iPad wach ist. Schlaeft das iPad
+    (Ruhemodus) oder ist keins verbunden, macht der Server gar nichts, bis es aufwacht."""
+    paused = False
     while True:
+        if not active_clients():
+            if not paused:
+                log("Kein iPad wach: Live-Abfrage pausiert.")
+                paused = True
+            poll_wake.wait()
+            poll_wake.clear()
+            continue
+        if paused:
+            log("iPad wach: Live-Abfrage laeuft wieder.")
+            paused = False
+        snap = {}
         try:
-            poll_state()
+            snap = poll_state()
         except Exception as e:  # noqa: BLE001
             log("Live-Werte:", e)
-        time.sleep(2)
+        poll_wake.wait(POLL_PLAYING if snap.get("playing") else POLL_QUIET)
+        poll_wake.clear()
+
+
+# Eigener YouTube-Music-Player (Chrome): laeuft ungedrosselt und kostet viel Strom.
+# Nach PLAYER_IDLE_MIN Minuten ohne Musik wird er geschlossen; beim naechsten Abspielen
+# startet er von selbst wieder (die Anmeldung bleibt erhalten).
+PLAYER_IDLE_MIN = 20
+JS_VIDEO_PLAYING = "(function(){var v=document.querySelector('video');return v&&!v.paused?'1':'0'})()"
+
+
+def player_watch():
+    last_play = time.time()
+    while True:
+        time.sleep(60)
+        try:
+            if not player.running():
+                last_play = time.time()
+                continue
+            try:
+                playing = player.eval(JS_VIDEO_PLAYING, timeout=5) == "1"
+            except Exception:  # noqa: BLE001 - keine YouTube-Music-Seite offen
+                playing = False
+            if playing:
+                last_play = time.time()
+            elif time.time() - last_play > PLAYER_IDLE_MIN * 60:
+                player.stop()
+                last_play = time.time()
+                log("YouTube-Music-Player nach %d Min. ohne Musik geschlossen (spart Strom)." % PLAYER_IDLE_MIN)
+        except Exception as e:  # noqa: BLE001
+            log("Player-Pruefung:", e)
 
 
 # ---------------------------------------------------------------- Fotos
@@ -433,6 +513,7 @@ def put_config():
     except ValueError as e:
         return jsonify({"ok": False, "error": str(e)}), 400
     broadcast({"type": "config", "config": load_config(), "from": request.args.get("client", "")})
+    apply_keep_awake()
     return jsonify({"ok": True})
 
 
@@ -443,6 +524,11 @@ def api_run():
 
 @app.route("/api/state")
 def api_state():
+    # Rueckfall ohne WebSocket: ?idle=1 heisst, das iPad ist im Ruhemodus
+    if request.args.get("idle") != "1":
+        if not active_clients():
+            poll_wake.set()
+        xhr_seen["at"] = time.time()
     with lock:
         return jsonify(dict(state))
 
@@ -672,6 +758,7 @@ def ytmusic_queue_play(index):
 @sock.route("/ws")
 def ws(conn):
     clients.add(conn)
+    poll_wake.set()  # sofort frische Werte holen
     try:
         with lock:
             conn.send(json.dumps({"type": "state", "state": dict(state)}, ensure_ascii=False))
@@ -689,29 +776,55 @@ def ws(conn):
                 conn.send(json.dumps(reply, ensure_ascii=False))
             elif msg.get("type") == "ping":
                 conn.send('{"type":"pong"}')
+            elif msg.get("type") == "idle":
+                # iPad meldet Ruhemodus (idle=true) bzw. Aufwachen (idle=false)
+                if msg.get("idle"):
+                    idle_clients.add(conn)
+                else:
+                    idle_clients.discard(conn)
+                    poll_wake.set()
     finally:
         clients.discard(conn)
+        idle_clients.discard(conn)
 
 
-def keep_awake():
+_caffeinate = {"proc": None}
+
+
+def keep_awake_wanted():
+    """Einstellung settings.keepAwake (Standard an; Config: „Mac wach halten“).
+    STREAMDECK_SLEEP=1 schaltet es immer ab."""
+    if sys.platform != "darwin" or os.environ.get("STREAMDECK_SLEEP") == "1":
+        return False
+    return (load_config().get("settings") or {}).get("keepAwake", True) is not False
+
+
+def apply_keep_awake():
     """Verhindert, dass der Mac einschlaeft, solange der Server laeuft (der Bildschirm darf
     trotzdem ausgehen). Sonst ist der Server nach einer Weile ohne Benutzer nicht erreichbar.
-    Abschalten mit STREAMDECK_SLEEP=1."""
-    if sys.platform != "darwin" or os.environ.get("STREAMDECK_SLEEP") == "1":
-        return
-    try:
-        subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        log("Mac bleibt wach, solange der Server laeuft (caffeinate).")
-    except OSError as e:
-        log("caffeinate nicht gestartet:", e)
+    caffeinate selbst kostet keinen Strom, es haelt den Mac nur wach."""
+    want = keep_awake_wanted()
+    p = _caffeinate["proc"]
+    running = p is not None and p.poll() is None
+    if want and not running:
+        try:
+            _caffeinate["proc"] = subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())],
+                                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            log("Mac bleibt wach, solange der Server laeuft (caffeinate).")
+        except OSError as e:
+            log("caffeinate nicht gestartet:", e)
+    elif not want and running:
+        p.terminate()
+        _caffeinate["proc"] = None
+        log("Mac darf wieder schlafen (Einstellung „Mac wach halten“ aus).")
 
 
 def main():
     if sys.platform != "darwin":
         log("Hinweis: Mac-Befehle funktionieren nur unter macOS.")
     threading.Thread(target=state_loop, daemon=True).start()
-    keep_awake()
+    threading.Thread(target=player_watch, daemon=True).start()
+    apply_keep_awake()
     ip = lan_ip()
     print("\n  iPad Stream Deck laeuft.\n"
           "  Auf dem iPad in Safari oeffnen:  http://%s:%d\n"

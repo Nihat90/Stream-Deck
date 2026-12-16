@@ -159,6 +159,10 @@ Gebetszeiten: Ab 60 Minuten vor der nächsten Zeit färbt sich die Kachel stufen
 
 Unten läuft eine Leiste mit dem nächsten Spiel (Datum, Uhrzeit in deutscher Zeit, Gegner, Wettbewerb). Der Mac holt den Spielplan ohne Anmeldung bei ESPN (Süper Lig, Pokal, Champions/Europa/Conference League) und speichert ihn in `.cache/football/` zwischen (alle 3 Stunden neu). Ein/aus und Laufrichtung: **Config**. Anderes Team: `settings.ticker.team` (ESPN-Team-ID) und `name` in der Konfiguration.
 
+## Ramazan-Modus
+
+Im Ramazan zeigt das iPad einen Nachthimmel, goldene Kachelränder und oben eine Leiste mit Countdown: tagsüber bis İftar (Akşam), nachts bis zum Ende von Sahur (İmsak); nach İftar 30 Minuten „Hayırlı iftarlar!“. Die Zeiten kommen aus der Gebetszeiten-Kachel, den Monat erkennt der Modus am Hicri-Datum von Diyanet. Unter **Config → Ramazan-Modus**: Automatisch (Standard), Jetzt an (zum Testen) oder Aus.
+
 ## Ruhemodus
 
 Nach einer Weile ohne Berührung wird das iPad schwarz und zeigt nur eine gedimmte Uhr. Ein Tipp holt die Kacheln zurück, ohne eine Kachel auszulösen. Die Zeit stellst du unter **Konfiguration → Ruhemodus** ein (Standard 5 Minuten, oder **Aus**). Beim Bearbeiten, in Dialogen und in der Diashow bleibt der Bildschirm an.

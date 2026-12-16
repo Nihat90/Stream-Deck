@@ -590,7 +590,9 @@ var Backend = {
     for (var i = 0; i < SONGS.length; i++) { list.push({ title: SONGS[i].title, artist: SONGS[i].artist, image: SAMPLE_PHOTOS[i % SAMPLE_PHOTOS.length], current: i === mac.song }); }
     cb(list, '', false);
   },
-  ytmPlayer: function (cb) { cb({ ok: true, player: true, chrome: true, running: true, loggedIn: true }); },
+  tvPair: function (code, cb) { cb('', 'Samsung RU7099'); },
+  tvUnpair: function (cb) { cb(); },
+  ytmPlayer: function (cb) { cb({ ok: true, target: (config && config.settings.ytmTarget) || 'mac', tvPaired: false, tvName: '', player: true, chrome: true, running: true, loggedIn: true }); },
   ytmLogin: function (cb) { cb(''); },
   ytmQueuePlay: function (i, cb) { mac.song = i % SONGS.length; mac.pos = 0; mac.playing = true; updateLive(); cb(''); },
   run: function (action, label) {
@@ -999,6 +1001,13 @@ function ytmLoginBtn() {
 }
 function ytmListHtml(sideW) {
   var h = [], i, list, pi = ytm.pinfo;
+  if (pi && pi.target === 'tv' && ytm.tab === 'queue') {
+    return '<div class="sp-msg">YouTube Music läuft auf dem Fernseher' + (pi.tvName ? ' (' + esc(pi.tvName) + ')' : '') + '.<br>' +
+      (pi.tvPaired ? 'Wähle unter Playlists oder Suche, was laufen soll. Die Warteschlange zeigt die YouTube-App am Fernseher.' : 'Bitte zuerst unter Config den Fernseher koppeln.') + '</div>';
+  }
+  if (ytm.notab && pi && pi.target === 'tv') {
+    return '<div class="sp-msg">Deine Playlists kann der Mac gerade nicht lesen (dafür muss YouTube Music am Mac offen sein). Die Suche funktioniert trotzdem.</div>';
+  }
   if (ytm.notab) {
     return '<div class="sp-msg">' + (pi && pi.player ? 'Der YouTube-Music-Player auf dem Mac ist gerade nicht offen.' : 'Am Mac ist YouTube Music gerade nicht offen.') + '<br>' +
       '<span class="btn pri" data-sp="y:start">Lieblingssongs abspielen</span> <span class="btn ghost" data-sp="y:open">Nur öffnen</span>' + ytmLoginBtn() + '</div>';
@@ -1173,7 +1182,8 @@ function updateLive() {
       el.style.backgroundImage = u ? 'url("' + u + '")' : '';
     }
   });
-  setLive('output', function (el) { el.textContent = mac.output ? 'Ton: ' + mac.output : (window.SD_LIVE ? 'Ton: Mac (Soundbar-Tools fehlen?)' : 'Ton: Soundbar'); });
+  setLive('output', function (el) {
+    el.parentNode.style.display = ytm.pinfo && ytm.pinfo.target === 'tv' ? 'none' : ''; el.textContent = mac.output ? 'Ton: ' + mac.output : (window.SD_LIVE ? 'Ton: Mac (Soundbar-Tools fehlen?)' : 'Ton: Soundbar'); });
   setLive('musrc', function (el) {
     var c = 'mu-src ' + (mac.source === 'ytmusic' ? 'yt' : 'sp');
     if (el.className !== c) { el.className = c; }
@@ -1576,6 +1586,16 @@ $('sheet').addEventListener('click', function (e) {
     }
     Backend.saveConfig(config); render(); openConfig(); return;
   }
+  if (act === 'tvpair') {
+    var code = $('fTvCode') ? $('fTvCode').value : '';
+    $('tvStat').textContent = 'Kopple …';
+    Backend.tvPair(code, function (err, name) {
+      if (err) { $('tvStat').textContent = err; return; }
+      toast('Fernseher gekoppelt', name || '', ''); tvStatus();
+    });
+    return;
+  }
+  if (act === 'tvunpair') { Backend.tvUnpair(tvStatus); return; }
   if (act === 'select') {
     var ta = $('fJson'); ta.focus(); ta.setSelectionRange(0, ta.value.length);
     try { if (navigator.clipboard) { navigator.clipboard.writeText(ta.value).then(function () { toast('Kopiert', 'JSON liegt in der Zwischenablage.', ''); }, function () {}); } } catch (er) {}
@@ -1622,6 +1642,16 @@ function openConfig() {
   h.push('<label class="lab" for="fNap">Ruhemodus</label><select class="inp" id="fNap">' + napOpts(config.settings.sleepMinutes) + '</select>');
   h.push('<p class="hint">Nach dieser Zeit ohne Berührung wird der Bildschirm schwarz und zeigt nur die Uhr. Ein Tipp holt die Kacheln zurück, ohne etwas auszulösen.</p>');
   h.push('<span class="lab">Seiten</span>' + pagesEditor());
+  var tgt = config.settings.ytmTarget || 'mac';
+  h.push('<label class="lab" for="fYtmTgt">YouTube Music abspielen auf</label><select class="inp" id="fYtmTgt">' +
+    opts([{ id: 'mac', label: 'dem Mac' }, { id: 'tv', label: 'dem Fernseher (YouTube-App)' }], tgt) + '</select>');
+  if (tgt === 'tv') {
+    h.push('<div id="tvBox"><p class="hint" id="tvStat">Fernseher wird geprüft …</p>' +
+      '<div class="cf"><div class="half"><input class="inp" id="fTvCode" type="tel" placeholder="Code vom Fernseher" autocomplete="off"></div>' +
+      '<div class="half"><button class="btn pri" data-do="tvpair" style="margin:2px 0 0">Koppeln</button> <button class="btn ghost" data-do="tvunpair" style="margin:2px 0 0">Trennen</button></div></div>' +
+      '<p class="hint">Am Fernseher: YouTube-App öffnen, Einstellungen, „Mit TV-Code verknüpfen“. Den Code hier eingeben. Playlists und Songs laufen dann auf dem Fernseher, auch wenn am Mac ein anderer Benutzer angemeldet ist.</p></div>');
+    setTimeout(tvStatus, 0);
+  }
   h.push('<label class="lab" for="fYtmPl">YouTube Music abspielen in</label><select class="inp" id="fYtmPl">' +
     opts([{ id: 'auto', label: 'Eigenem Player (spielt auch bei gesperrtem Mac)' }, { id: 'browser', label: 'Meinem Browser (Chrome oder Safari)' }], config.settings.ytmPlayer || 'auto') + '</select>');
   h.push('<label class="lab" for="fMusOut">Musik automatisch auf die Soundbar</label><select class="inp" id="fMusOut">' +
@@ -1650,6 +1680,12 @@ function pagesEditor() {
   h.push('<p class="hint">Zwischen Seiten wechselst du mit den Tabs oben oder durch Wischen. Kacheln einer entfernten Seite wandern auf die erste Seite.</p>');
   return h.join('');
 }
+function tvStatus() {
+  Backend.ytmPlayer(function (d) {
+    ytm.pinfo = d || {};
+    if ($('tvStat')) { $('tvStat').textContent = d && d.tvPaired ? 'Gekoppelt mit: ' + (d.tvName || 'Fernseher') : 'Noch kein Fernseher gekoppelt.'; }
+  });
+}
 function napOpts(sel) {
   var o = [{ id: '0', label: 'Aus' }], m = [1, 2, 5, 10, 15, 30, 60];
   for (var i = 0; i < m.length; i++) { o.push({ id: '' + m[i], label: 'nach ' + m[i] + ' Min.' }); }
@@ -1666,6 +1702,12 @@ $('sheet').addEventListener('change', function (e) {
     config.pages[+m[1]].title = e.target.value || 'Seite';
     Backend.saveConfig(config); render();
     $('fJson').value = JSON.stringify(config, null, 2);
+    return;
+  }
+  if (e.target.id === 'fYtmTgt') {
+    config.settings.ytmTarget = e.target.value;
+    ytm.pinfo = null; ytm.queue = null; ytm.list = null;
+    Backend.saveConfig(config); openConfig();
     return;
   }
   if (e.target.id === 'fMusOut' || e.target.id === 'fYtmPl') {

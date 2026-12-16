@@ -174,6 +174,27 @@ def parse_items(data, limit=60):
     return out[:limit]
 
 
+WEB_REMIX = {"clientName": "WEB_REMIX", "clientVersion": "1.20241211.01.00", "hl": "de", "gl": "DE"}
+
+
+def search_direct(query, fetch=None):
+    """Suche ohne Browser und ohne Anmeldung direkt bei YouTube Music."""
+    from urllib.request import Request, urlopen
+    q = (query or "").strip()[:200]
+    if not q:
+        return []
+    body = json.dumps({"context": {"client": WEB_REMIX}, "query": q}).encode()
+    if fetch:
+        data = fetch(body)
+    else:
+        req = Request("https://music.youtube.com/youtubei/v1/search?prettyPrint=false", data=body,
+                      headers={"Content-Type": "application/json", "Origin": "https://music.youtube.com",
+                               "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/131"})
+        with urlopen(req, timeout=10) as r:
+            data = json.loads(r.read().decode("utf-8"))
+    return parse_items(data)
+
+
 class NoTab(Exception):
     """Kein YouTube-Music-Tab offen."""
 

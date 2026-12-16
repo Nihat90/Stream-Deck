@@ -377,6 +377,21 @@
     editorHtml: editorHtml,
     readForm: readForm,
     clean: clean,
+    /* fuer den Ruhemodus: Minuten bis zur naechsten Gebetszeit (Güneş zaehlt nicht, ist kein Gebet)
+       und Minuten seit der letzten; null ohne Zeiten */
+    timing: function (t) {
+      var nx = nextOf(t), n = now().getTime(), days, i, j, last = null;
+      if (!nx) { return null; }
+      if (nx.idx === 1) { /* naechste ist Güneş: dann zaehlt Öğle */
+        days = daysFor(t);
+        for (i = 0; i < days.length; i++) { if (days[i] === nx.day) { nx = { at: days[i].times[2], prev: nx.prev }; } }
+      }
+      days = daysFor(t);
+      for (i = 0; i < days.length; i++) {
+        for (j = 0; j < 6; j++) { if (j !== 1 && days[i].times[j].getTime() <= n) { last = days[i].times[j].getTime(); } }
+      }
+      return { left: (nx.at.getTime() - n) / 60000, since: last === null ? null : (n - last) / 60000 };
+    },
     /* fuer den Ramazan-Modus: Tage (gestern/heute/morgen) eines Ortes, laedt bei Bedarf nach */
     days: function (t) { if (placeId(t)) { load(placeId(t), false); } return daysFor(t); }
   };

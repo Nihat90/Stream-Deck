@@ -376,6 +376,8 @@
     close: function () { sheetTile = null; },
     editorHtml: editorHtml,
     readForm: readForm,
-    clean: clean
+    clean: clean,
+    /* fuer den Ramazan-Modus: Tage (gestern/heute/morgen) eines Ortes, laedt bei Bedarf nach */
+    days: function (t) { if (placeId(t)) { load(placeId(t), false); } return daysFor(t); }
   };
 })();

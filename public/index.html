@@ -214,6 +214,24 @@ textarea.inp{height:auto;padding:10px 12px;font-family:Menlo,Courier,monospace;f
 @-webkit-keyframes tkr{from{-webkit-transform:translate3d(0,0,0)}to{-webkit-transform:translate3d(-100%,0,0)}}
 @keyframes tkr{from{transform:translate3d(0,0,0)}to{transform:translate3d(-100%,0,0)}}
 .napping .tk-run{-webkit-animation-play-state:paused;animation-play-state:paused}
+/* Ramazan-Modus: Nachthimmel, goldene Raender, Leiste mit Iftar-/Sahur-Countdown. Alles statisch (kein Animieren) */
+.rz{display:none;height:56px;margin:0;padding:0 16px;overflow:hidden;white-space:nowrap;color:#f6e7b0;
+ background:#1a1446;background:-webkit-linear-gradient(left,#2a1b5e,#13204d 55%,#2a1b5e);background:linear-gradient(to right,#2a1b5e,#13204d 55%,#2a1b5e);
+ border-bottom:1px solid #8a6d2b}
+.ramazan .rz{display:block}
+.rz svg{float:left;width:34px;height:34px;margin:11px 12px 0 0;color:#e8c15c}
+.rz .rzh{float:left;line-height:56px;font-size:19px;font-weight:700;letter-spacing:.3px}
+.rz .rzc{float:right;line-height:56px;font-size:17px;color:#d9cfa8}
+.rz .rzc b{font-size:26px;color:#fff;margin:0 8px;font-weight:700;letter-spacing:.5px}
+.rz.now .rzc b{color:#e8c15c}
+html.ramazan,.ramazan body{background:#0a1030 url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cg fill='%23f6e7b0'%3E%3Ccircle cx='20' cy='30' r='1'/%3E%3Ccircle cx='95' cy='12' r='.8' opacity='.7'/%3E%3Ccircle cx='150' cy='60' r='1.2'/%3E%3Ccircle cx='60' cy='110' r='.7' opacity='.6'/%3E%3Ccircle cx='125' cy='140' r='1' opacity='.8'/%3E%3Ccircle cx='170' cy='165' r='.6'/%3E%3Ccircle cx='35' cy='160' r='.9' opacity='.7'/%3E%3C/g%3E%3C/svg%3E") repeat}
+.ramazan .top{background:#0f1738;border-bottom-color:#2c2a5a}
+.ramazan .tile{box-shadow:inset 0 0 0 2px rgba(232,193,92,.7),0 8px 20px rgba(0,0,0,.55)}
+.ramazan .hero .tile{box-shadow:inset 0 0 0 3px rgba(232,193,92,.85),0 16px 36px rgba(0,0,0,.6)}
+.ramazan .tile.add{box-shadow:none}
+.ramazan .tab.sel{background:#e8c15c;color:#1a1446}
+.nap .nr{display:block;font-size:22px;font-weight:400;letter-spacing:0;margin-top:18px;color:#5b4d24}
+@media (max-width:640px){.rz .rzh{display:none}}
 /* Musik-Kachel: Song, Steuerung, Lautstaerke, Player und Tonausgang in einer Kachel */
 .mu{padding:.55em .5em 0}
 .mu-src{height:1.9em;border-radius:.95em;background:rgba(0,0,0,.28);overflow:hidden;white-space:nowrap}
@@ -253,6 +271,7 @@ textarea.inp{height:auto;padding:10px 12px;font-family:Menlo,Courier,monospace;f
   <button class="btn" id="bEdit">Bearbeiten</button><button class="btn ghost" id="bCfg">Config</button>
  </div>
 </div>
+<div class="rz" id="rz"></div>
 <div id="wrap"><div class="grid cf" id="grid"></div><div class="spot cf" id="spot"></div></div>
 <div class="foot" id="foot">Beispielkacheln. Ohne Mac-Server bleibt alles eine Simulation; die Konfiguration liegt nur in diesem Browser.</div>
 
@@ -578,7 +597,7 @@ if (window.SD_BACKEND) {
   Backend = window.SD_BACKEND({
     mac: mac, toast: toast,
     updateLive: function () { updateLive(); },
-    setConfig: function (c) { config = normConfig(c); ticker.text = ''; tickerPaint(); render(); },
+    setConfig: function (c) { config = normConfig(c); ticker.text = ''; tickerPaint(); render(); ramadanTick(); },
     spotifyChanged: function (st) { spotify.status = st; spotify.list = null; render(); }
   });
   window.SD_LIVE = true;
@@ -784,7 +803,7 @@ function renderStage(idx, pi, w, h) {
   var n = Math.max(4, Math.ceil(units / 2)), st = null;
   while (n <= 8 && !(st = fillStrips(items, n))) { n++; }
   if (!st) { return false; }
-  var W = w - 16, H = h - 60 - 24 - tickerH();
+  var W = w - 16, H = h - 60 - 24 - tickerH() - ramadanH();
   var s = Math.floor(land ? Math.min(H / n, W / 4.2) : Math.min(W / n, H / 4.2));
   var gw = land ? W : s * n, gh = land ? s * n : H;
   var html = [], p, sz, x, y, off, style;
@@ -846,7 +865,7 @@ function render() {
   var lay = pack(spans, cols);
   var rows = Math.max(1, lay.rows);
   var byWidth = Math.floor((w - 12) / cols);
-  var byHeight = Math.floor((h - 60 - 12 - 40 - tickerH()) / rows);
+  var byHeight = Math.floor((h - 60 - 12 - 40 - tickerH() - ramadanH()) / rows);
   tileSize = byHeight >= 120 ? Math.min(byWidth, byHeight) : byWidth;
 
   var html = [];
@@ -881,7 +900,7 @@ function loadPlaylists(force) {
 }
 function renderSpotify(w, h) {
   var st = spotify.status || {}, land = w > h && w >= 700, html = [], i;
-  var avail = h - 60 - 24 - tickerH();
+  var avail = h - 60 - 24 - tickerH() - ramadanH();
   var nowW = land ? Math.min(380, Math.floor((w - 24) * 0.38)) : w - 24;
   var sideW = land ? w - 24 - nowW : w - 24;
   var art = land ? nowW - 12 - 34 : Math.min(150, Math.floor(w * 0.22));
@@ -1027,7 +1046,7 @@ function ytmSearch() {
 }
 function renderYtm(w, h) {
   var land = w > h && w >= 700, html = [];
-  var avail = h - 60 - 24 - tickerH();
+  var avail = h - 60 - 24 - tickerH() - ramadanH();
   var nowW = land ? Math.min(380, Math.floor((w - 24) * 0.38)) : w - 24;
   var sideW = land ? w - 24 - nowW : w - 24;
   var art = land ? nowW - 12 - 34 : Math.min(150, Math.floor(w * 0.22));
@@ -1566,6 +1585,9 @@ function openConfig() {
     '<div class="half"><label class="lab" for="fTkDir">Laufrichtung</label><select class="inp" id="fTkDir">' +
     opts([{ id: 'ltr', label: 'Von links nach rechts' }, { id: 'rtl', label: 'Von rechts nach links' }], tc.dir) + '</select></div></div>');
   h.push('<p class="hint">Spielplan von ESPN über den Mac (Liga, Pokal, Europapokal), alle paar Stunden aktualisiert. Anderes Team: in der Konfiguration settings.ticker.team (ESPN-Team-ID) und name ändern.</p>');
+  h.push('<label class="lab" for="fRz">Ramazan-Modus</label><select class="inp" id="fRz">' +
+    opts([{ id: 'auto', label: 'Automatisch im Ramazan' }, { id: 'on', label: 'Jetzt an (zum Testen)' }, { id: 'off', label: 'Aus' }], config.settings.ramadan || 'auto') + '</select>');
+  h.push('<p class="hint">Nachthimmel, goldene Kacheln und eine Leiste mit Countdown bis İftar und Sahur. Die Zeiten kommen aus der Gebetszeiten-Kachel; „Automatisch“ erkennt den Monat am Hicri-Datum von Diyanet.</p>');
   h.push('<label class="lab" for="fNap">Ruhemodus</label><select class="inp" id="fNap">' + napOpts(config.settings.sleepMinutes) + '</select>');
   h.push('<p class="hint">Nach dieser Zeit ohne Berührung wird der Bildschirm schwarz und zeigt nur die Uhr. Ein Tipp holt die Kacheln zurück, ohne etwas auszulösen.</p>');
   h.push('<span class="lab">Seiten</span>' + pagesEditor());
@@ -1616,6 +1638,12 @@ $('sheet').addEventListener('change', function (e) {
   if (e.target.id === 'fMusOut') {
     config.settings.musicOutput = e.target.value;
     Backend.saveConfig(config);
+    $('fJson').value = JSON.stringify(config, null, 2);
+    return;
+  }
+  if (e.target.id === 'fRz') {
+    config.settings.ramadan = e.target.value;
+    Backend.saveConfig(config); ramadanTick();
     $('fJson').value = JSON.stringify(config, null, 2);
     return;
   }
@@ -1795,6 +1823,72 @@ setInterval(function () {
   tickerPaint();
 }, 60000);
 
+/* ---------- Ramazan-Modus ----------
+   settings.ramadan: 'auto' (Standard: an, wenn das Hicri-Datum der Gebetszeiten "Ramazan" sagt),
+   'on' (zum Testen immer an) oder 'off'. Zeigt eine Leiste mit Countdown bis Iftar (Akşam)
+   bzw. bis zum Sahur-Ende (İmsak). Zeiten kommen von der ersten Gebetszeiten-Kachel. */
+var rz = { on: false, html: '' };
+var MOON = '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M14.5 2.5a9.5 9.5 0 1 0 7 15.9A8 8 0 0 1 14.5 2.5z"/>' +
+  '<path fill="currentColor" d="M18 6.2l.7 1.5 1.6.2-1.2 1.1.3 1.6-1.4-.8-1.4.8.3-1.6-1.2-1.1 1.6-.2z"/></svg>';
+function prayerTile() {
+  for (var i = 0; config && i < config.tiles.length; i++) { if (config.tiles[i].source === 'prayer') { return config.tiles[i]; } }
+  return null;
+}
+function islamicMonth(d) {
+  /* Rueckfall ohne Gebetszeiten: Kalender des Browsers (falls er "islamic" kennt) */
+  try {
+    var m = new Intl.DateTimeFormat('en-u-ca-islamic', { month: 'numeric' }).format(d);
+    return parseInt(String(m).replace(/[^0-9]/g, ''), 10) || 0;
+  } catch (e) { return 0; }
+}
+function rzDays() {
+  var t = prayerTile();
+  return t && window.SD_PRAYER && SD_PRAYER.days ? SD_PRAYER.days(t) : [];
+}
+function ramadanActive() {
+  var mode = (config && config.settings.ramadan) || 'auto';
+  if (mode === 'on') { return true; }
+  if (mode === 'off') { return false; }
+  var days = rzDays(), i;
+  for (i = 0; i < days.length; i++) {
+    if (days[i].offset === 0 && days[i].hijri) { return /rama[zd]an/i.test(days[i].hijri); }
+  }
+  return islamicMonth(new Date()) === 9;
+}
+function ramadanH() { return rz.on ? 56 : 0; }
+function cd(ms) {
+  var sec = Math.max(0, Math.floor(ms / 1000));
+  return Math.floor(sec / 3600) + ':' + pad(Math.floor(sec / 60) % 60) + ':' + pad(sec % 60);
+}
+/* Was gerade dran ist: vor İmsak -> Sahur endet; tagsueber -> Iftar; abends -> Sahur (naechster Morgen) */
+function ramadanText() {
+  var days = rzDays(), now = new Date().getTime(), today = null, tomorrow = null, i;
+  for (i = 0; i < days.length; i++) { if (days[i].offset === 0) { today = days[i]; } if (days[i].offset === 1) { tomorrow = days[i]; } }
+  if (!today) { return { head: 'Ramazan Mübarek', line: prayerTile() ? 'Gebetszeiten werden geladen …' : 'Für den Countdown eine Gebetszeiten-Kachel anlegen', now: false }; }
+  var imsak = today.times[0].getTime(), iftar = today.times[4].getTime();
+  if (now < imsak) { return { head: 'Ramazan Mübarek', line: 'Sahur endet in<b>' + cd(imsak - now) + '</b>İmsak ' + today.str[0], now: imsak - now < 30 * 60000 }; }
+  if (now < iftar) { return { head: 'Ramazan Mübarek', line: 'İftar\'a<b>' + cd(iftar - now) + '</b>Akşam ' + today.str[4], now: iftar - now < 30 * 60000 }; }
+  if (now < iftar + 30 * 60000) { return { head: 'Hayırlı iftarlar!', line: 'Akşam ' + today.str[4] + (tomorrow ? ' · Sahur bis ' + tomorrow.str[0] : ''), now: true }; }
+  if (tomorrow) {
+    var t2 = tomorrow.times[0].getTime();
+    return { head: 'Ramazan Mübarek', line: 'Sahur endet in<b>' + cd(t2 - now) + '</b>İmsak ' + tomorrow.str[0], now: false };
+  }
+  return { head: 'Ramazan Mübarek', line: '', now: false };
+}
+function ramadanTick() {
+  if (!config) { return; }
+  var on = ramadanActive();
+  if (on !== rz.on) {
+    rz.on = on; rz.html = '';
+    if (on) { addClass(document.documentElement, 'ramazan'); } else { rmClass(document.documentElement, 'ramazan'); }
+    render();
+  }
+  if (!on || napOn) { return; }
+  var r = ramadanText(), html = MOON + '<span class="rzh">' + esc(r.head) + '</span><span class="rzc">' + r.line + '</span>';
+  if (html !== rz.html) { rz.html = html; $('rz').innerHTML = html; $('rz').className = 'rz' + (r.now ? ' now' : ''); }
+}
+setInterval(ramadanTick, 1000);
+
 /* ---------- Ruhemodus ----------
    Eine Webseite kann weder die Helligkeit regeln noch Annaeherung erkennen. Darum: nach
    settings.sleepMinutes ohne Beruehrung schwarzer Bildschirm mit gedimmter Uhr. Der erste
@@ -1806,7 +1900,8 @@ function napBusy() { return editMode || hasClass($('ov'), 'show') || hasClass($(
 function napPaint() {
   var d = new Date(), el = $('napT'), h = window.innerHeight || 768;
   el.innerHTML = pad(d.getHours()) + ':' + pad(d.getMinutes()) +
-    '<span class="nd">' + DAYS[d.getDay()] + ', ' + d.getDate() + '. ' + MONTHS[d.getMonth()] + '</span>';
+    '<span class="nd">' + DAYS[d.getDay()] + ', ' + d.getDate() + '. ' + MONTHS[d.getMonth()] + '</span>' +
+    (rz.on ? '<span class="nr">' + ramadanText().line.replace(/<\/?b>/g, ' ') + '</span>' : '');
   /* Uhr jede Minute etwas verschieben, damit sich nichts einbrennt */
   el.style.top = Math.round(h * 0.2 + (d.getMinutes() % 6) * h * 0.08) + 'px';
 }
@@ -1844,7 +1939,7 @@ Backend.loadConfig(function (c) {
   try { last = window.localStorage.getItem('streamdeck.page'); } catch (e) {}
   v = visiblePages();
   for (i = 0; i < v.length; i++) { if (v[i].id === last) { curPage = i; } }
-  tickerPaint(); tickerLoad();
+  tickerPaint(); tickerLoad(); ramadanTick();
   render();
   Backend.spotifyStatus(function (st) {
     spotify.status = st || {};

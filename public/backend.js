@@ -181,6 +181,14 @@
           cb(d.items || [], d.ok ? '' : (d.error || 'Fehler'), !!d.notab);
         }, 40000);
       },
+      ytmPlayer: function (cb) {
+        xhr('GET', '/api/ytmusic/player', undefined, function (err, d) { cb(err || !d ? null : d); }, 15000);
+      },
+      ytmLogin: function (cb) {
+        xhr('POST', '/api/ytmusic/player/login', {}, function (err, d) {
+          cb(err || !d ? ytmErr(err) : (d.ok ? '' : (d.error || 'Fehler')));
+        }, 30000);
+      },
       ytmQueuePlay: function (i, cb) {
         xhr('POST', '/api/ytmusic/queue/' + i, {}, function (err, d) {
           cb(err || !d ? ytmErr(err) : (d.ok ? '' : (d.error || 'Fehler')));

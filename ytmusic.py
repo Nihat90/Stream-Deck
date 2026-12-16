@@ -222,7 +222,11 @@ def normalize_url(value):
 
 
 class YouTubeMusic:
-    def __init__(self, osascript, log=print, app_dirs=None):
+    def __init__(self, osascript, log=print, app_dirs=None, player=None, player_mode=lambda: "auto"):
+        """player: eigener Chrome-Player (player.Player); player_mode() liefert "auto" (Player
+        nutzen, wenn Chrome da ist) oder "browser" (wie bisher den normalen Browser steuern)."""
+        self.player = player
+        self._player_mode = player_mode
         self._osa = osascript
         self._log = log
         self._dirs = app_dirs or ["/Applications", os.path.expanduser("~/Applications")]
@@ -263,8 +267,27 @@ class YouTubeMusic:
             return "return (execute t javascript %s) as string" % as_str(js)
         return "return (do JavaScript %s in t) as string" % as_str(js)
 
+    def use_player(self):
+        try:
+            mode = self._player_mode()
+        except Exception:  # noqa: BLE001
+            mode = "auto"
+        return mode != "browser" and self.player is not None and self.player.available()
+
+    def _player_js(self, js, timeout):
+        try:
+            return self.player.eval(js, timeout=max(timeout, 5))
+        except OSError:
+            raise NoTab()  # Player laeuft nicht
+        except RuntimeError as e:
+            if str(e) == "NOTAB":
+                raise NoTab()
+            raise
+
     def run_js(self, js, timeout=5):
         """Fuehrt JavaScript im YouTube-Music-Tab aus. Wirft NoTab, wenn keiner offen ist."""
+        if self.use_player():
+            return self._player_js(js, timeout)
         if time.time() < self._js_blocked_until:
             raise RuntimeError(JS_ERROR_HINT)
         order = self.installed()
@@ -290,6 +313,8 @@ class YouTubeMusic:
     def run_js_async(self, promise_js, timeout=15):
         """JavaScript, das ein Promise liefert: starten, dann das Ergebnis abholen.
         (AppleScript wartet nicht auf Promises, darum in zwei Schritten.)"""
+        if self.use_player():
+            return self._player_js(promise_js, timeout)  # DevTools wartet selbst auf das Promise
         key = "__sd%d" % int(time.time() * 1000)
         start = ("(function(){window.%s={d:0};Promise.resolve(%s).then("
                  "function(r){window.%s={d:1,v:String(r)}},function(e){window.%s={d:1,e:String(e)}});return 'ok'})()"
@@ -348,7 +373,9 @@ class YouTubeMusic:
     # ------------------------------------------------------------ Aktionen
     def play(self, value):
         url = normalize_url(value)
-        if not self._navigate_existing(url):
+        if self.use_player():
+            self.player.navigate(url)
+        elif not self._navigate_existing(url):
             subprocess.run(["open", url], check=True, timeout=10)
         threading.Thread(target=self._ensure_playing, daemon=True).start()
         return url

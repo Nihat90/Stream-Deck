@@ -26,6 +26,7 @@ import prayer
 from audio_output import AudioOutput
 from photos_library import PhotosLibrary
 from spotify_api import SpotifyError, SpotifyWeb
+from player import Player
 from ytmusic import NoTab, YouTubeMusic
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -63,7 +64,9 @@ def osascript(script, timeout=5):
     return r.stdout.strip()
 
 
-ytm = YouTubeMusic(osascript, log)
+player = Player(BASE, log)
+ytm = YouTubeMusic(osascript, log, player=player,
+                   player_mode=lambda: (load_config().get("settings") or {}).get("ytmPlayer", "auto"))
 audio = AudioOutput()
 
 
@@ -556,6 +559,26 @@ def ytm_call(fn):
         return jsonify({"ok": False, "error": str(e)})
 
 
+@app.route("/api/ytmusic/player")
+def ytmusic_player():
+    logged = None
+    if ytm.use_player() and player.running():
+        try:
+            logged = player.eval("String(!!(window.ytcfg&&ytcfg.get('LOGGED_IN')))", timeout=5) == "true"
+        except Exception:  # noqa: BLE001
+            logged = None
+    return jsonify({"ok": True, "player": ytm.use_player(), "chrome": player.available(),
+                    "running": player.running(), "loggedIn": logged})
+
+
+@app.route("/api/ytmusic/player/login", methods=["POST"])
+def ytmusic_player_login():
+    def go():
+        player.login_mode()
+        return {}
+    return ytm_call(go)
+
+
 @app.route("/api/ytmusic/library")
 def ytmusic_library():
     def load():
@@ -608,10 +631,25 @@ def ws(conn):
         clients.discard(conn)
 
 
+def keep_awake():
+    """Verhindert, dass der Mac einschlaeft, solange der Server laeuft (der Bildschirm darf
+    trotzdem ausgehen). Sonst ist der Server nach einer Weile ohne Benutzer nicht erreichbar.
+    Abschalten mit STREAMDECK_SLEEP=1."""
+    if sys.platform != "darwin" or os.environ.get("STREAMDECK_SLEEP") == "1":
+        return
+    try:
+        subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        log("Mac bleibt wach, solange der Server laeuft (caffeinate).")
+    except OSError as e:
+        log("caffeinate nicht gestartet:", e)
+
+
 def main():
     if sys.platform != "darwin":
         log("Hinweis: Mac-Befehle funktionieren nur unter macOS.")
     threading.Thread(target=state_loop, daemon=True).start()
+    keep_awake()
     ip = lan_ip()
     print("\n  iPad Stream Deck laeuft.\n"
           "  Auf dem iPad in Safari oeffnen:  http://%s:%d\n"

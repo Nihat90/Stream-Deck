@@ -189,5 +189,62 @@ class AsyncTest(unittest.TestCase):
         self.assertEqual(y.library()[0]["url"], ytmusic.DEFAULT_URL)
 
 
+class FakePlayer:
+    def __init__(self, tab=True, up=True):
+        self.tab, self.up, self.calls, self.nav = tab, up, [], []
+
+    def available(self):
+        return True
+
+    def eval(self, js, timeout=15):
+        if not self.up:
+            raise ConnectionRefusedError()
+        if not self.tab:
+            raise RuntimeError("NOTAB")
+        self.calls.append(js)
+        return '{"a":1}' if "youtubei" in js else "ok"
+
+    def navigate(self, url):
+        self.nav.append(url)
+
+
+class PlayerModeTest(unittest.TestCase):
+    def make(self, player, mode="auto"):
+        osa = FakeOsa({})
+        y = YouTubeMusic(osa, log=lambda *a: None, player=player, player_mode=lambda: mode)
+        y._ensure_playing = lambda: None
+        return y, osa
+
+    def test_player_statt_applescript(self):
+        p = FakePlayer()
+        y, osa = self.make(p)
+        self.assertEqual(y.run_js("1"), "ok")
+        self.assertEqual(y.api("browse", {"browseId": "x"}), {"a": 1})  # ein Aufruf, kein Abholen
+        self.assertEqual(len(p.calls), 2)
+        self.assertEqual(osa.scripts, [])
+
+    def test_abspielen_navigiert_im_player(self):
+        p = FakePlayer()
+        y, _ = self.make(p)
+        y.play("PLabc")
+        self.assertEqual(p.nav, ["https://music.youtube.com/watch?list=PLabc"])
+
+    def test_player_aus_oder_ohne_tab_ist_notab(self):
+        for p in (FakePlayer(up=False), FakePlayer(tab=False)):
+            y, _ = self.make(p)
+            with self.assertRaises(NoTab):
+                y.run_js("1")
+            self.assertIsNone(y.status())
+
+    def test_browser_modus_nutzt_applescript(self):
+        p = FakePlayer()
+        y, osa = self.make(p, mode="browser")
+        y._installed = [("Safari", "safari")]
+        with self.assertRaises(NoTab):
+            y.run_js("1")
+        self.assertEqual(p.calls, [])
+        self.assertTrue(osa.scripts)
+
+
 if __name__ == "__main__":
     unittest.main()

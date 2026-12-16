@@ -27,6 +27,7 @@ from audio_output import AudioOutput
 from photos_library import PhotosLibrary
 from spotify_api import SpotifyError, SpotifyWeb
 from player import Player
+from radio import Radio, RadioError
 from tv import TvError, TvYouTube
 from ytmusic import NoTab, YouTubeMusic, normalize_url, search_direct
 
@@ -601,6 +602,20 @@ def ytmusic_player_login():
         player.login_mode()
         return {}
     return ytm_call(go)
+
+
+radio = Radio()
+
+
+@app.route("/api/radio")
+def radio_list():
+    """Senderliste fuers iPad: ?country=DE bzw. ?q=Suchbegriff. Abgespielt wird auf dem iPad."""
+    try:
+        if request.args.get("q"):
+            return jsonify({"ok": True, "stations": radio.search(request.args["q"])})
+        return jsonify({"ok": True, "stations": radio.country(request.args.get("country", "DE"))})
+    except RadioError as e:
+        return jsonify({"ok": False, "error": str(e)})
 
 
 @app.route("/api/tv/pair", methods=["POST"])

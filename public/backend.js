@@ -1,0 +1,134 @@
+/* iPad Stream Deck: Anbindung an den Mac-Server (ES5, laeuft auf iOS 12 Safari).
+   index.html ruft window.SD_BACKEND(api) auf und bekommt ein Objekt mit
+   loadConfig, saveConfig, listPhotos, run zurueck.
+   Echtzeit ueber WebSocket, bei Problemen automatisch Polling per XHR. */
+(function () {
+  'use strict';
+
+  var CLIENT_ID = 'c' + new Date().getTime() + Math.floor(Math.random() * 1000);
+
+  function xhr(method, url, body, cb) {
+    var r = new XMLHttpRequest();
+    r.open(method, url, true);
+    r.timeout = 10000;
+    if (body !== undefined) { r.setRequestHeader('Content-Type', 'application/json'); }
+    r.onreadystatechange = function () {
+      if (r.readyState !== 4) { return; }
+      var data = null;
+      try { data = JSON.parse(r.responseText); } catch (e) { data = null; }
+      if (cb) { cb(r.status >= 200 && r.status < 300 ? null : (r.status || 'offline'), data); }
+      cb = null;
+    };
+    r.ontimeout = function () { if (cb) { cb('timeout', null); cb = null; } };
+    r.send(body === undefined ? null : JSON.stringify(body));
+  }
+
+  window.SD_BACKEND = function (api) {
+    var mac = api.mac;
+    var ws = null, wsOk = false, wsFails = 0, pollTimer = null, retryTimer = null;
+    var pending = {}, seq = 0;
+    var photoCache = {};   // folder -> { list: [], at: ms, loading: bool }
+
+    function applyState(s) {
+      if (!s) { return; }
+      for (var k in s) { if (s.hasOwnProperty(k)) { mac[k] = s[k]; } }
+      api.updateLive();
+    }
+
+    function showResult(res, label, quiet) {
+      if (!res) { api.toast(label || 'Aktion', 'Keine Antwort vom Mac', ''); return; }
+      if (res.ok) { if (quiet) { return; } api.toast(label || res.label || 'Erledigt', 'Auf dem Mac ausgeführt', ''); }
+      else { api.toast(label || res.label || 'Fehler', 'Fehler auf dem Mac', res.error || ''); }
+    }
+
+    function onMessage(ev) {
+      var m;
+      try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.type === 'state') { applyState(m.state); }
+      else if (m.type === 'config' && m.config && m.from !== CLIENT_ID) { api.setConfig(m.config); }
+      else if (m.type === 'result') {
+        var p = pending[m.id];
+        if (p) { clearTimeout(p.timer); delete pending[m.id]; showResult(m, p.label, p.quiet); }
+      }
+    }
+
+    /* --- Polling als Rueckfallebene --- */
+    function startPolling() {
+      if (pollTimer) { return; }
+      pollTimer = setInterval(function () {
+        xhr('GET', '/api/state', undefined, function (err, s) { if (!err) { applyState(s); } });
+      }, 2000);
+    }
+    function stopPolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+
+    /* --- WebSocket mit automatischem Neuverbinden --- */
+    function connect() {
+      if (!window.WebSocket) { startPolling(); return; }
+      try { ws = new WebSocket('ws://' + location.host + '/ws'); } catch (e) { wsFails++; schedule(); return; }
+      ws.onopen = function () { wsOk = true; wsFails = 0; stopPolling(); };
+      ws.onmessage = onMessage;
+      ws.onclose = function () {
+        if (wsOk) { api.toast('Verbindung getrennt', 'Verbinde neu …', ''); }
+        wsOk = false; ws = null; wsFails++; schedule();
+      };
+      ws.onerror = function () { /* onclose folgt */ };
+    }
+    function schedule() {
+      if (wsFails >= 2) { startPolling(); }
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(connect, Math.min(15000, 1000 * wsFails));
+    }
+    /* iPad wacht auf: Verbindung sofort pruefen */
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && !wsOk) { wsFails = 0; clearTimeout(retryTimer); connect(); }
+    }, false);
+    connect();
+
+    return {
+      loadConfig: function (cb) {
+        xhr('GET', '/api/config', undefined, function (err, cfg) {
+          if (err || !cfg || !cfg.tiles) {
+            api.toast('Mac nicht erreichbar', 'Konfiguration konnte nicht geladen werden', String(err));
+            cfg = { version: 1, settings: { columns: 5, columnsPortrait: 4 }, tiles: [] };
+          }
+          cb(cfg);
+        });
+      },
+      saveConfig: function (cfg) {
+        xhr('PUT', '/api/config?client=' + CLIENT_ID, cfg, function (err) {
+          if (err) { api.toast('Nicht gespeichert', 'Mac nicht erreichbar', String(err)); }
+        });
+      },
+      listPhotos: function (tile, cb) {
+        var folder = (tile && tile.folder) || '~/Pictures/StreamDeck';
+        var c = photoCache[folder], now = new Date().getTime();
+        if (c && c.list) { cb(c.list); }
+        if (!c || (!c.loading && now - c.at > 60000)) {
+          c = photoCache[folder] = c || { list: null, at: 0, loading: false };
+          c.loading = true;
+          var w = Math.min(2048, Math.round(Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1)));
+          xhr('GET', '/api/photos?folder=' + encodeURIComponent(folder) + '&w=' + w, undefined, function (err, d) {
+            c.loading = false; c.at = new Date().getTime();
+            if (!err && d && d.photos) {
+              var first = !c.list;
+              c.list = d.photos;
+              if (first) { cb(c.list); }
+            } else if (!c.list) { c.list = []; cb(c.list); }
+          });
+        }
+      },
+      run: function (action, label) {
+        if (!action || !action.type) { return; }
+        /* Lautstaerke/Medien sieht man an den Live-Kacheln, dafuer keine Meldung */
+        var quiet = action.type === 'volume' || action.type === 'media';
+        if (ws && wsOk) {
+          var id = ++seq;
+          pending[id] = { label: label, quiet: quiet, timer: setTimeout(function () { delete pending[id]; showResult(null, label); }, 15000) };
+          ws.send(JSON.stringify({ type: 'run', id: id, action: action, label: label }));
+        } else {
+          xhr('POST', '/api/run', { action: action, label: label }, function (err, res) { showResult(err ? null : res, label, quiet); });
+        }
+      }
+    };
+  };
+})();

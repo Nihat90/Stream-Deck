@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>iPad Stream Deck</title>
+<meta name="claude:search" content="Klickbare Vorschau eines Stream-Deck-Bedienfelds für ein altes iPad: dunkles Kachel-Raster mit Buttons für Lautstärke, Medien, Apps, Tastenkürzel und Terminal-Befehle sowie Live-Kacheln für Uhrzeit, CPU und aktuellen Song sowie ein Fotoalbum mit Vollbild-Diashow. Im Bearbeiten-Modus lassen sich Kacheln hinzufügen, ändern und verschieben. Aktionen werden nur simuliert und zeigen den Mac-Befehl an.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Stream Deck">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon.png">
+<style>
+/* Bewusst ohne CSS-Variablen, gap, flex/grid, backdrop-filter und vw:
+   laeuft so auch auf iOS 6-9 (iPad 2/3/4, iPad mini 1). */
+*{-webkit-box-sizing:border-box;-moz-box-sizing:border-box;box-sizing:border-box}
+html,body{margin:0;padding:0;background:#0d0e12;color:#e9ebf0}
+body{font-family:-apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif;font-size:16px;line-height:1.4;
+ -webkit-text-size-adjust:100%;-webkit-tap-highlight-color:rgba(0,0,0,0);
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overflow-x:hidden}
+input,textarea{-webkit-user-select:text;user-select:text}
+.cf:after{content:"";display:table;clear:both}
+
+/* Kopfzeile */
+.top{height:60px;padding:10px 12px;background:#15171d;border-bottom:1px solid #23262f}
+.top h1{float:left;margin:0;font-size:20px;line-height:40px;font-weight:700;letter-spacing:-.2px}
+.pill{float:left;margin:8px 0 0 12px;font-size:13px;line-height:24px;padding:0 10px;border-radius:12px;background:#22252e;color:#a9afbc}
+.pill i{display:inline-block;width:8px;height:8px;border-radius:4px;background:#ffbe0b;margin-right:6px;vertical-align:0}
+.acts{float:right}
+.btn{display:inline-block;height:40px;line-height:40px;padding:0 16px;margin-left:8px;border-radius:10px;background:#262a35;
+ color:#fff;font-size:16px;font-weight:600;border:0;-webkit-appearance:none;cursor:pointer;font-family:inherit;text-decoration:none}
+.btn.on,.btn.pri{background:#e0115f}
+.btn.red{background:#5a1a24;color:#ffb3bf}
+.btn.ghost{background:transparent;border:1px solid #333845}
+.btn:disabled{opacity:.35}
+@media (max-width:640px){.pill{display:none}.btn{padding:0 12px}}
+
+/* Kachel-Raster */
+.grid{margin:0 auto;padding:6px 0}
+.cell{float:left;padding:6px}
+.tile{position:relative;width:100%;padding-top:100%;border-radius:16px;overflow:hidden;background:#2b2f3a;color:#fff;
+ box-shadow:inset 0 -4px 0 rgba(0,0,0,.22),0 2px 6px rgba(0,0,0,.45);
+ -webkit-transition:-webkit-transform .08s;transition:transform .08s;cursor:pointer}
+.tile.down{-webkit-transform:scale(.93);transform:scale(.93)}
+.in{position:absolute;top:0;left:0;right:0;bottom:0;padding:0 .5em;text-align:center}
+.ico{display:block;width:3em;height:3em;margin:2em auto .5em}
+.lbl{display:block;font-size:1em;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap{margin-top:.75em;font-size:.8em;font-weight:600;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.big{font-size:2.5em;font-weight:700;line-height:1.1;margin-top:.25em;letter-spacing:-1px}
+.sub{font-size:.8em;opacity:.7;margin-top:.15em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meter{height:.45em;margin:.7em .6em 0;border-radius:.25em;background:rgba(255,255,255,.18);overflow:hidden}
+.meter i{display:block;height:100%;background:#fff;border-radius:.25em;-webkit-transition:width .6s;transition:width .6s}
+.song{font-size:1.05em;font-weight:700;margin-top:.55em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.np .ico{width:1.8em;height:1.8em;margin:.9em auto 0}
+.vrow{position:absolute;left:.45em;right:.45em;bottom:.5em;height:2.7em}
+.vz{float:left;width:33.333%;height:100%;padding:0 .15em}
+.vz b{display:block;height:100%;border-radius:.6em;background:rgba(255,255,255,.16);padding-top:.55em}
+.vz.down b{background:rgba(255,255,255,.35)}
+.vz svg{display:block;width:1.6em;height:1.6em;margin:0 auto}
+.vol .big{margin-top:.15em}
+
+/* Bearbeiten-Modus */
+.editing .tile{-webkit-animation:wig .28s infinite alternate;animation:wig .28s infinite alternate}
+.editing .cell:nth-child(2n) .tile{-webkit-animation-delay:.14s;animation-delay:.14s}
+@-webkit-keyframes wig{from{-webkit-transform:rotate(-1.1deg)}to{-webkit-transform:rotate(1.1deg)}}
+@keyframes wig{from{transform:rotate(-1.1deg)}to{transform:rotate(1.1deg)}}
+.badge{position:absolute;top:.4em;right:.4em;width:1.7em;height:1.7em;border-radius:.85em;background:rgba(0,0,0,.55);padding:.35em;display:none}
+.badge svg{display:block;width:100%;height:100%}
+.editing .badge{display:block}
+.tile.add{background:transparent;border:2px dashed #3a3f4c;box-shadow:none;color:#8a90a0;-webkit-animation:none;animation:none}
+.tile.add .ico{margin-top:2.3em}
+@media (prefers-reduced-motion:reduce){.editing .tile{-webkit-animation:none;animation:none}}
+
+/* Dialoge */
+.ov{cursor:pointer;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(5,6,9,.82);z-index:50;overflow-y:scroll;-webkit-overflow-scrolling:touch;display:none}
+.ov.show{display:block}
+.sheet{cursor:default;max-width:640px;margin:24px auto 40px;background:#171920;border-radius:18px;padding:20px;border:1px solid #2a2e39}
+.sheet h2{margin:0 0 4px;font-size:22px}
+.hint{font-size:14px;color:#8f96a3;margin:4px 0 0}
+.lab{display:block;font-size:13px;font-weight:600;color:#9aa0ad;margin:16px 0 6px}
+.inp{display:block;width:100%;font-size:16px;padding:0 12px;height:44px;border-radius:10px;border:1px solid #2f3440;background:#0f1116;color:#fff;
+ -webkit-appearance:none;font-family:inherit;outline:none}
+.inp:focus{border-color:#e0115f}
+select.inp{background:#0f1116 url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23999' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center;padding-right:34px}
+textarea.inp{height:auto;padding:10px 12px;font-family:Menlo,Courier,monospace;font-size:13px;line-height:1.45}
+.half{float:left;width:50%}
+.half:first-child{padding-right:6px}.half+.half{padding-left:6px}
+.pick a{cursor:pointer;float:left;width:46px;height:46px;margin:0 6px 6px 0;border-radius:10px;background:#232631;padding:11px;color:#dfe2ea}
+.pick a.sel{background:#e0115f;color:#fff}
+.pick svg{display:block;width:24px;height:24px}
+.sw{cursor:pointer;float:left;width:40px;height:40px;border-radius:20px;margin:0 8px 8px 0;border:3px solid #171920;box-shadow:0 0 0 1px #3a3f4c}
+.sw.sel{box-shadow:0 0 0 3px #fff}
+.prev{width:132px;margin:16px auto 0}
+.row{margin-top:20px}
+.row .btn{margin:0 8px 8px 0}
+.right{float:right}.right .btn{margin:0 0 8px 8px}
+.cmd{display:block;margin-top:6px;padding:8px 10px;border-radius:8px;background:#0f1116;font-family:Menlo,Courier,monospace;font-size:12px;color:#c9f0d6;word-wrap:break-word;white-space:pre-wrap}
+
+/* Rueckmeldung */
+.toast{position:fixed;left:50%;bottom:18px;width:560px;max-width:94%;margin-left:-280px;background:#20232c;border:1px solid #333845;
+ border-radius:14px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.5);z-index:60;opacity:0;
+ -webkit-transition:opacity .2s;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+.toast b{display:block;font-size:15px}
+.toast span{font-size:13px;color:#9aa0ad}
+@media (max-width:600px){.toast{left:3%;margin-left:0}}
+/* Fotoalbum */
+.ph{position:absolute;top:0;left:0;right:0;bottom:0;background:#111 center/cover no-repeat;-webkit-transition:opacity .4s;transition:opacity .4s}
+.phcap{position:absolute;left:0;right:0;bottom:0;padding:1.6em .5em .5em;background:-webkit-linear-gradient(top,rgba(0,0,0,0),rgba(0,0,0,.65));background:linear-gradient(to bottom,rgba(0,0,0,0),rgba(0,0,0,.65));color:#fff;text-align:center}
+.show{position:fixed;top:0;left:0;right:0;bottom:0;background:#000;z-index:70;display:none}
+.show.on{display:block}
+.show .img{position:absolute;top:0;left:0;right:0;bottom:0;background:center/contain no-repeat;-webkit-transition:opacity .5s;transition:opacity .5s}
+.show .zl,.show .zr{position:absolute;top:0;bottom:0;width:30%;cursor:pointer}
+.show .zl{left:0}.show .zr{right:0}
+.show .zm{position:absolute;top:0;bottom:0;left:30%;right:30%;cursor:pointer}
+.show .bar2{position:absolute;left:0;right:0;top:0;height:64px;padding:12px;background:rgba(0,0,0,.55);color:#fff;-webkit-transition:opacity .3s;transition:opacity .3s}
+.show .bar2 span{float:left;line-height:40px;font-size:15px}
+.show .bar2 .btn{float:right}
+.show.calm .bar2{opacity:0}
+.foot{text-align:center;font-size:13px;color:#5f6573;padding:6px 12px 18px}
+</style>
+<!-- Echtes Backend vom Mac (Flask liefert backend.js). Fehlt die Datei, bleibt alles Simulation. -->
+<script src="backend.js"></script>
+</head>
+<body>
+<div class="top cf">
+ <h1>Stream Deck</h1>
+ <div class="pill"><i id="dot"></i><span id="status">Vorschau: Aktionen werden simuliert</span></div>
+ <div class="acts">
+  <button class="btn" id="bEdit">Bearbeiten</button><button class="btn ghost" id="bCfg">Config</button>
+ </div>
+</div>
+<div id="wrap"><div class="grid cf" id="grid"></div></div>
+<div class="foot" id="foot">Beispielkacheln. Ohne Mac-Server bleibt alles eine Simulation; die Konfiguration liegt nur in diesem Browser.</div>
+
+<div class="ov" id="ov"><div class="sheet cf" id="sheet"></div></div>
+<div class="show" id="show"><div class="img" id="showImg"></div>
+ <div class="zl" id="showL"></div><div class="zm" id="showM"></div><div class="zr" id="showR"></div>
+ <div class="bar2"><span id="showCap"></span><button class="btn" id="showX">Schließen</button></div></div>
+<div class="toast" id="toast"><b id="tT"></b><span id="tS"></span><code class="cmd" id="tC"></code></div>
+
+<script>
+(function () {
+'use strict';
+
+/* ---------- Standard-Konfiguration (spaeter 1:1 als config.json vom Mac) ---------- */
+var STORE_KEY = 'streamdeck.config.v1';
+var DEFAULT_CONFIG = {
+  version: 1,
+  settings: { columns: 5, columnsPortrait: 4 },
+  tiles: [
+    { id: 't1',  kind: 'info',   label: 'Uhrzeit',      icon: 'clock',    color: '#2b2f3a', source: 'clock' },
+    { id: 't2',  kind: 'info',   label: 'CPU',          icon: 'cpu',      color: '#3a86ff', source: 'cpu' },
+    { id: 't3',  kind: 'info',   label: 'Läuft gerade', icon: 'music',    color: '#1db954', source: 'nowplaying' },
+    { id: 't4',  kind: 'volume', label: 'Lautstärke',   icon: 'volume',   color: '#ff6b35' },
+    { id: 't5',  kind: 'button', label: 'Play/Pause',   icon: 'playpause',color: '#2b2f3a', action: { type: 'media', value: 'playpause' } },
+    { id: 't6',  kind: 'button', label: 'Zurück',       icon: 'prev',     color: '#2b2f3a', action: { type: 'media', value: 'previous' } },
+    { id: 't7',  kind: 'button', label: 'Weiter',       icon: 'next',     color: '#2b2f3a', action: { type: 'media', value: 'next' } },
+    { id: 't8',  kind: 'button', label: 'Spotify',      icon: 'app',      color: '#1db954', action: { type: 'open_app', value: 'Spotify' } },
+    { id: 't9',  kind: 'button', label: 'Screenshot',   icon: 'camera',   color: '#06b6d4', action: { type: 'shortcut', value: 'cmd+shift+4' } },
+    { id: 't10', kind: 'button', label: 'YouTube',      icon: 'globe',    color: '#ef4444', action: { type: 'open_url', value: 'https://www.youtube.com' } },
+    { id: 't11', kind: 'button', label: 'Mikro aus',    icon: 'mic',      color: '#e0115f', action: { type: 'applescript', value: 'set volume input volume 0' } },
+    { id: 't12', kind: 'button', label: 'Bildschirm aus', icon: 'lock',   color: '#64748b', action: { type: 'shell', value: 'pmset displaysleepnow' } },
+    { id: 't13', kind: 'button', label: 'Neues Fenster', icon: 'folder', color: '#ffbe0b', action: { type: 'applescript', value: 'tell application "Finder" to make new Finder window' } },
+    { id: 't14', kind: 'photos', label: 'Fotos', icon: 'image', color: '#2b2f3a', folder: '~/Pictures/StreamDeck', interval: 8 }
+  ]
+};
+
+/* ---------- Icons (inline SVG, 24x24) ---------- */
+var F = ' fill="currentColor" stroke="none"';
+var ICONS = {
+  playpause: '<path d="M3 5l9 7-9 7z"' + F + '/><path d="M15 5h2.5v14H15zM19.5 5H22v14h-2.5z"' + F + '/>',
+  play:   '<path d="M7 4l13 8-13 8z"' + F + '/>',
+  next:   '<path d="M4 5l10 7-10 7z"' + F + '/><path d="M16 5h3v14h-3z"' + F + '/>',
+  prev:   '<path d="M20 5l-10 7 10 7z"' + F + '/><path d="M5 5h3v14H5z"' + F + '/>',
+  volume: '<path d="M3 9h4l5-4v14l-5-4H3z"' + F + '/><path d="M16 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/>',
+  voldown:'<path d="M5 9h4l5-4v14l-5-4H5z"' + F + '/><path d="M18 12h4"/>',
+  volup:  '<path d="M3 9h4l5-4v14l-5-4H3z"' + F + '/><path d="M16 12h6M19 9v6"/>',
+  mute:   '<path d="M3 9h4l5-4v14l-5-4H3z"' + F + '/><path d="M16 9l6 6M22 9l-6 6"/>',
+  app:    '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"' + F + '/>',
+  globe:  '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+  terminal:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/>',
+  keyboard:'<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h0M10 10h0M14 10h0M18 10h0M7 14h10"/>',
+  code:   '<path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/>',
+  clock:  '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  cpu:    '<rect x="6" y="6" width="12" height="12" rx="1.5"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+  music:  '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"' + F + '/><circle cx="17" cy="16" r="3"' + F + '/>',
+  camera: '<path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  lock:   '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  mic:    '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  folder: '<path d="M3 6h6l2 2h10v11H3z"/>',
+  bolt:   '<path d="M13 2L4 14h7l-1 8 9-12h-7z"' + F + '/>',
+  star:   '<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1-4.5-4.2 6.1-.8z"' + F + '/>',
+  image:  '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/>',
+  plus:   '<path d="M12 5v14M5 12h14"/>',
+  pencil: '<path d="M4 20l4-1 11-11-3-3L5 16z"/>'
+};
+var ICON_CHOICES = ['image', 'app', 'globe', 'terminal', 'code', 'keyboard', 'playpause', 'play', 'next', 'prev',
+  'volume', 'mute', 'mic', 'camera', 'lock', 'folder', 'music', 'clock', 'cpu', 'bolt', 'star'];
+var COLORS = ['#2b2f3a', '#64748b', '#e0115f', '#ef4444', '#ff6b35', '#ffbe0b', '#1db954', '#06b6d4', '#3a86ff', '#8338ec'];
+
+var ACTION_TYPES = [
+  { id: 'shortcut',    label: 'Tastenkürzel',          ph: 'cmd+shift+4',              help: 'Tasten mit + verbinden: cmd, shift, alt, ctrl, dann die Taste.' },
+  { id: 'open_app',    label: 'App öffnen',            ph: 'Spotify',                  help: 'Name der App wie im Programme-Ordner.' },
+  { id: 'open_url',    label: 'URL öffnen',            ph: 'https://www.youtube.com',  help: 'Öffnet im Standardbrowser des Mac.' },
+  { id: 'volume',      label: 'Lautstärke',            ph: 'up',                       help: 'up, down oder mute.', options: ['up', 'down', 'mute'] },
+  { id: 'media',       label: 'Medien',                ph: 'playpause',                help: 'playpause, next oder previous.', options: ['playpause', 'next', 'previous'] },
+  { id: 'shell',       label: 'Terminal-Befehl',       ph: 'say "Hallo"',              help: 'Wird auf dem Mac in einer Shell ausgeführt.' },
+  { id: 'applescript', label: 'AppleScript',           ph: 'tell application "Music" to playpause', help: 'Wird mit osascript ausgeführt.' }
+];
+var INTERVALS = [3, 5, 8, 15, 30, 60];
+var INFO_SOURCES = [
+  { id: 'clock', label: 'Uhrzeit und Datum' },
+  { id: 'cpu', label: 'CPU-Auslastung' },
+  { id: 'nowplaying', label: 'Aktueller Song' }
+];
+
+/* ---------- Hilfsfunktionen (ES5) ---------- */
+function $(id) { return document.getElementById(id); }
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function svg(name) {
+  return '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    (ICONS[name] || ICONS.star) + '</svg>';
+}
+function hasClass(el, c) { return (' ' + el.className + ' ').indexOf(' ' + c + ' ') > -1; }
+function addClass(el, c) { if (!hasClass(el, c)) { el.className += ' ' + c; } }
+function rmClass(el, c) { el.className = (' ' + el.className + ' ').replace(' ' + c + ' ', ' ').replace(/^\s+|\s+$/g, ''); }
+function closestAttr(el, attr, stop) {
+  while (el && el !== stop && el.nodeType === 1) {
+    if (el.getAttribute(attr) !== null) { return el; }
+    el = el.parentNode;
+  }
+  return null;
+}
+function inkFor(hex) {
+  var h = hex.replace('#', '');
+  var r = parseInt(h.substr(0, 2), 16), g = parseInt(h.substr(2, 2), 16), b = parseInt(h.substr(4, 2), 16);
+  return (r * 299 + g * 587 + b * 114) / 1000 > 165 ? '#111318' : '#ffffff';
+}
+function findType(id) {
+  for (var i = 0; i < ACTION_TYPES.length; i++) { if (ACTION_TYPES[i].id === id) { return ACTION_TYPES[i]; } }
+  return ACTION_TYPES[0];
+}
+function pad(n) { return n < 10 ? '0' + n : '' + n; }
+var DAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+var MONTHS = ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sep.', 'Okt.', 'Nov.', 'Dez.'];
+
+/* ---------- Mac-Befehl, den das Backend spaeter ausfuehren wuerde ---------- */
+var KEYCODES = { space: 49, 'return': 36, enter: 36, tab: 48, esc: 53, escape: 53, left: 123, right: 124, down: 125, up: 126, 'delete': 51 };
+var MODS = { cmd: 'command down', command: 'command down', shift: 'shift down', alt: 'option down', opt: 'option down', option: 'option down', ctrl: 'control down', control: 'control down' };
+function shortcutScript(v) {
+  var parts = String(v || '').toLowerCase().split('+'), mods = [], key = '';
+  for (var i = 0; i < parts.length; i++) {
+    var p = parts[i].replace(/^\s+|\s+$/g, '');
+    if (MODS[p]) { mods.push(MODS[p]); } else if (p) { key = p; }
+  }
+  var press = KEYCODES[key] !== undefined ? 'key code ' + KEYCODES[key] : 'keystroke "' + key + '"';
+  return 'tell application "System Events" to ' + press + (mods.length ? ' using {' + mods.join(', ') + '}' : '');
+}
+function osa(s) { return "osascript -e '" + String(s).replace(/'/g, "'\\''") + "'"; }
+function macCommand(a) {
+  var v = a.value || '';
+  switch (a.type) {
+    case 'shortcut': return osa(shortcutScript(v));
+    case 'open_app': return 'open -a "' + v + '"';
+    case 'open_url': return 'open "' + v + '"';
+    case 'volume':
+      if (v === 'mute') { return osa('set volume output muted not (output muted of (get volume settings))'); }
+      return osa('set volume output volume (output volume of (get volume settings)) ' + (v === 'down' ? '-' : '+') + ' 6');
+    case 'media':
+      var cmd = v === 'next' ? 'next track' : (v === 'previous' ? 'previous track' : 'playpause');
+      return osa('tell application "Spotify" to ' + cmd);
+    case 'shell': return v;
+    case 'applescript': return osa(v);
+  }
+  return '(unbekannte Aktion)';
+}
+
+/* ---------- Simulierter Mac-Zustand (spaeter: Werte kommen per WebSocket) ---------- */
+var SONGS = [
+  { title: 'Nachtfahrt', artist: 'Kollektiv Nord', len: 214 },
+  { title: 'Blue Hour', artist: 'Mara Lind', len: 187 },
+  { title: 'Tiefgarage', artist: 'Die Pendler', len: 243 },
+  { title: 'Signal', artist: 'Ostwind Trio', len: 199 }
+];
+var mac = { volume: 50, muted: false, playing: true, song: 0, pos: 37, cpu: 23, title: '', artist: '', len: 0 };
+function curSong() {
+  if (window.SD_LIVE) { return { title: mac.title || '', artist: mac.artist || '', len: mac.len || 0 }; }
+  return SONGS[mac.song];
+}
+
+function simulate(a) {
+  if (window.SD_LIVE) { return; }
+  if (a.type === 'volume') {
+    if (a.value === 'mute') { mac.muted = !mac.muted; }
+    else { mac.muted = false; mac.volume = Math.max(0, Math.min(100, mac.volume + (a.value === 'down' ? -6 : 6))); }
+  } else if (a.type === 'media') {
+    if (a.value === 'playpause') { mac.playing = !mac.playing; }
+    else { mac.song = (mac.song + (a.value === 'previous' ? SONGS.length - 1 : 1)) % SONGS.length; mac.pos = 0; mac.playing = true; }
+  }
+  updateLive();
+}
+
+/* ---------- Beispielbilder (spaeter: echte Bilder aus dem Mac-Ordner) ---------- */
+function scene(sky1, sky2, extra, ground) {
+  var x = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">' +
+    '<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + sky1 + '"/><stop offset="1" stop-color="' + sky2 + '"/></linearGradient></defs>' +
+    '<rect width="400" height="300" fill="url(#g)"/>' + extra + ground + '</svg>';
+  return 'data:image/svg+xml;charset=utf8,' + encodeURIComponent(x).replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/'/g, '%27');
+}
+var SAMPLE_PHOTOS = [
+  scene('#ff7e5f', '#feb47b', '<circle cx="290" cy="170" r="46" fill="#fff3c4"/>', '<path d="M0 220 Q100 170 200 210 T400 200 V300 H0z" fill="#6b2d3c"/><path d="M0 250 Q120 220 260 250 T400 240 V300 H0z" fill="#3d1a2a"/>'),
+  scene('#0b1d3a', '#28406b', '<circle cx="90" cy="70" r="26" fill="#f1f1e6"/><circle cx="200" cy="40" r="2" fill="#fff"/><circle cx="320" cy="90" r="2" fill="#fff"/><circle cx="260" cy="30" r="1.5" fill="#fff"/><circle cx="150" cy="110" r="1.5" fill="#fff"/>', '<path d="M0 230 L80 160 L150 220 L240 130 L330 210 L400 170 V300 H0z" fill="#0a1222"/>'),
+  scene('#7cc8f0', '#d8f1ff', '<circle cx="80" cy="60" r="30" fill="#fff8d0"/>', '<rect y="190" width="400" height="110" fill="#1f7fb5"/><path d="M0 200 Q50 192 100 200 T200 200 T300 200 T400 200" fill="none" stroke="#bfe6fb" stroke-width="3"/><path d="M220 190 L260 150 L262 190z" fill="#fff"/>'),
+  scene('#cfe8c2', '#f3f7e9', '', '<path d="M0 300 V210 Q200 180 400 210 V300z" fill="#4f8a3c"/><path d="M60 215 l20 -70 l20 70z M110 210 l26 -95 l26 95z M300 212 l22 -80 l22 80z M340 214 l16 -55 l16 55z" fill="#1f4d2b"/>')
+];
+var testPhotos = [];
+
+/* ---------- Backend-Schnittstelle ----------
+   Heute: localStorage + Simulation. Spaeter nur diese drei Funktionen tauschen:
+   loadConfig -> XHR GET /api/config, saveConfig -> XHR PUT /api/config,
+   run -> WebSocket send({type:"run", action:...}) mit XHR-POST /api/run als Fallback. */
+var Backend = {
+  loadConfig: function (cb) {
+    var c = null;
+    try { c = JSON.parse(window.localStorage.getItem(STORE_KEY)); } catch (e) { c = null; }
+    cb(c && c.tiles ? c : clone(DEFAULT_CONFIG));
+  },
+  saveConfig: function (cfg) {
+    try { window.localStorage.setItem(STORE_KEY, JSON.stringify(cfg)); } catch (e) { /* privater Modus: nur im Speicher */ }
+  },
+  listPhotos: function (tile, cb) {
+    /* spaeter: XHR GET /api/photos?folder=... liefert eine Liste von Bild-URLs */
+    cb(testPhotos.length ? testPhotos : SAMPLE_PHOTOS);
+  },
+  run: function (action, label) {
+    simulate(action);
+    toast(label, 'Würde auf dem Mac ausführen:', macCommand(action));
+  }
+};
+
+/* Haken fuer das echte Backend: backend.js definiert window.SD_BACKEND(api) und liefert ein Objekt
+   mit loadConfig/saveConfig/listPhotos/run. Im Live-Modus fuellt es mac.* und ruft api.updateLive(). */
+if (window.SD_BACKEND) {
+  Backend = window.SD_BACKEND({
+    mac: mac, toast: toast,
+    updateLive: function () { updateLive(); },
+    setConfig: function (c) { config = c; render(); }
+  });
+  window.SD_LIVE = true;
+}
+
+/* ---------- Zustand ---------- */
+var config = null;
+var editMode = false;
+var editIndex = -1;   // -1 = neue Kachel
+var draft = null;
+var tileSize = 150;
+
+/* ---------- Rendering ---------- */
+function tileInner(t) {
+  var badge = '<span class="badge">' + svg('pencil') + '</span>';
+  if (t.kind === 'volume') {
+    return '<div class="in vol"><div class="cap">' + esc(t.label) + '</div>' +
+      '<div class="big" data-live="vol"></div>' +
+      '<div class="vrow">' +
+      '<div class="vz" data-z="down"><b>' + svg('voldown') + '</b></div>' +
+      '<div class="vz" data-z="mute"><b>' + svg('mute') + '</b></div>' +
+      '<div class="vz" data-z="up"><b>' + svg('volup') + '</b></div>' +
+      '</div></div>' + badge;
+  }
+  if (t.kind === 'photos') {
+    return '<div class="ph" data-live="photo" data-tid="' + esc(t.id) + '" data-int="' + (parseInt(t.interval, 10) || 8) + '"></div>' +
+      '<div class="phcap"><span class="lbl">' + esc(t.label) + '</span></div>' + badge;
+  }
+  if (t.kind === 'info') {
+    if (t.source === 'cpu') {
+      return '<div class="in"><div class="cap">' + esc(t.label) + '</div><div class="big" data-live="cpu"></div>' +
+        '<div class="meter"><i data-live="cpubar"></i></div>' + (window.SD_LIVE ? '' : '<div class="sub">simuliert</div>') + '</div>' + badge;
+    }
+    if (t.source === 'nowplaying') {
+      return '<div class="in np"><div class="cap">' + esc(t.label) + '</div><span data-live="npicon"></span>' +
+        '<div class="song" data-live="song"></div><div class="sub" data-live="artist"></div>' +
+        '<div class="meter"><i data-live="songbar"></i></div></div>' + badge;
+    }
+    return '<div class="in"><div class="cap">' + esc(t.label) + '</div><div class="big" data-live="time"></div>' +
+      '<div class="sub" data-live="date"></div></div>' + badge;
+  }
+  return '<div class="in"><span class="ico">' + svg(t.icon) + '</span><span class="lbl">' + esc(t.label) + '</span></div>' + badge;
+}
+
+function tileHtml(t, i, size) {
+  var col = t.color || '#2b2f3a';
+  return '<div class="cell" style="width:' + size + 'px"><div class="tile" data-i="' + i + '" style="background:' + esc(col) +
+    ';color:' + inkFor(col) + '">' + tileInner(t) + '</div></div>';
+}
+
+function render() {
+  var tiles = config.tiles;
+  var w = window.innerWidth || document.documentElement.clientWidth;
+  var h = window.innerHeight || document.documentElement.clientHeight;
+  var cols = (w < h ? config.settings.columnsPortrait : config.settings.columns) || 4;
+  if (w < 520) { cols = Math.min(cols, 3); }
+  var count = tiles.length + (editMode ? 1 : 0);
+  var rows = Math.max(1, Math.ceil(count / cols));
+  var byWidth = Math.floor((w - 12) / cols);
+  var byHeight = Math.floor((h - 60 - 12 - 40) / rows);
+  tileSize = byHeight >= 120 ? Math.min(byWidth, byHeight) : byWidth;
+
+  var html = [];
+  for (var i = 0; i < tiles.length; i++) { html.push(tileHtml(tiles[i], i, tileSize)); }
+  if (editMode) {
+    html.push('<div class="cell" style="width:' + tileSize + 'px"><div class="tile add" data-i="new"><div class="in">' +
+      '<span class="ico">' + svg('plus') + '</span><span class="lbl">Hinzufügen</span></div></div></div>');
+  }
+  var grid = $('grid');
+  grid.style.width = (tileSize * cols) + 'px';
+  grid.style.fontSize = ((tileSize - 12) / 9).toFixed(2) + 'px';
+  grid.innerHTML = html.join('');
+  $('wrap').className = editMode ? 'editing' : '';
+  if (window.SD_LIVE) {
+    $('status').textContent = 'Mit Mac verbunden';
+    $('dot').style.background = '#1db954';
+    $('foot').style.display = 'none';
+  }
+  updateLive();
+}
+
+/* Live-Werte: nur Text tauschen, nichts neu aufbauen (schont alte iPads) */
+function setLive(key, fn) {
+  var els = document.querySelectorAll('[data-live="' + key + '"]');
+  for (var i = 0; i < els.length; i++) { fn(els[i]); }
+}
+function updateLive() {
+  var d = new Date(), s = curSong();
+  setLive('time', function (el) { el.textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()); });
+  setLive('date', function (el) { el.textContent = DAYS[d.getDay()] + ', ' + d.getDate() + '. ' + MONTHS[d.getMonth()]; });
+  setLive('cpu', function (el) { el.textContent = Math.round(mac.cpu) + '%'; });
+  setLive('cpubar', function (el) { el.style.width = Math.round(mac.cpu) + '%'; });
+  setLive('vol', function (el) { el.textContent = mac.muted ? 'Stumm' : mac.volume + '%'; });
+  setLive('song', function (el) { el.textContent = s.title; });
+  setLive('artist', function (el) { el.textContent = s.artist + (mac.playing || mac.spotify === false ? '' : ' · Pause'); });
+  setLive('songbar', function (el) { el.style.width = (s.len ? Math.min(100, Math.round(mac.pos / s.len * 100)) : 0) + '%'; });
+  setLive('photo', function (el) {
+    var tid = el.getAttribute('data-tid'), tile = null, k;
+    for (k = 0; config && k < config.tiles.length; k++) { if (config.tiles[k].id === tid) { tile = config.tiles[k]; } }
+    if (!tile && draft && draft.id === tid) { tile = cleanTile(draft); }
+    Backend.listPhotos(tile, function (list) {
+      if (!list || !list.length) { return; }
+      var n = Math.floor(d.getTime() / 1000 / (parseInt(el.getAttribute('data-int'), 10) || 8)) % list.length;
+      var cur = el.getAttribute('data-n');
+      if (cur === null) { el.setAttribute('data-n', n); el.style.backgroundImage = 'url("' + list[n] + '")'; return; }
+      if (+cur !== n) {
+        el.setAttribute('data-n', n); el.style.opacity = '0';
+        setTimeout(function () { el.style.backgroundImage = 'url("' + list[n] + '")'; el.style.opacity = '1'; }, 400);
+      }
+    });
+  });
+  setLive('npicon', function (el) {
+    var want = mac.playing ? 'play' : 'pause';
+    if (el.getAttribute('data-s') !== want) {
+      el.setAttribute('data-s', want);
+      el.innerHTML = '<span class="ico">' + svg(mac.playing ? 'music' : 'playpause') + '</span>';
+    }
+  });
+}
+setInterval(function () {
+  if (window.SD_LIVE) { updateLive(); return; }
+  mac.cpu = Math.max(3, Math.min(97, mac.cpu + (Math.random() - 0.48) * 9));
+  if (mac.playing) { mac.pos += 1; if (mac.pos > SONGS[mac.song].len) { mac.pos = 0; mac.song = (mac.song + 1) % SONGS.length; } }
+  updateLive();
+}, 1000);
+
+/* ---------- Rueckmeldung ---------- */
+var toastTimer = null;
+function toast(title, sub, cmd) {
+  $('tT').textContent = title || '';
+  $('tS').textContent = sub || '';
+  $('tC').textContent = cmd || '';
+  $('tC').style.display = cmd ? 'block' : 'none';
+  addClass($('toast'), 'show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { rmClass($('toast'), 'show'); }, 2800);
+}
+
+/* ---------- Schnelles Tippen (ohne 300-ms-Verzoegerung, ohne Geisterklicks) ---------- */
+function onTap(root, handler) {
+  var sx = 0, sy = 0, moved = false, lastTouch = 0, downEl = null;
+  function pressTarget(t) { return closestAttr(t, 'data-z', root) || closestAttr(t, 'data-i', root); }
+  root.addEventListener('touchstart', function (e) {
+    var p = e.touches[0]; sx = p.clientX; sy = p.clientY; moved = false;
+    downEl = pressTarget(e.target);
+    if (downEl && !editMode) { addClass(downEl, 'down'); }
+  }, false);
+  root.addEventListener('touchmove', function (e) {
+    var p = e.touches[0];
+    if (Math.abs(p.clientX - sx) > 10 || Math.abs(p.clientY - sy) > 10) {
+      moved = true; if (downEl) { rmClass(downEl, 'down'); }
+    }
+  }, false);
+  root.addEventListener('touchend', function (e) {
+    lastTouch = new Date().getTime();
+    if (downEl) { rmClass(downEl, 'down'); }
+    if (!moved) { e.preventDefault(); handler(e.target); }
+  }, false);
+  root.addEventListener('touchcancel', function () { if (downEl) { rmClass(downEl, 'down'); } }, false);
+  root.addEventListener('click', function (e) {
+    if (new Date().getTime() - lastTouch < 700) { return; }
+    handler(e.target);
+  }, false);
+}
+
+onTap($('grid'), function (target) {
+  var tileEl = closestAttr(target, 'data-i', $('grid'));
+  if (!tileEl) { return; }
+  var idx = tileEl.getAttribute('data-i');
+  if (editMode) { openEditor(idx === 'new' ? -1 : parseInt(idx, 10)); return; }
+  var t = config.tiles[parseInt(idx, 10)];
+  if (!t) { return; }
+  if (t.kind === 'volume') {
+    var z = closestAttr(target, 'data-z', tileEl);
+    if (z) { Backend.run({ type: 'volume', value: z.getAttribute('data-z') }, t.label); }
+    return;
+  }
+  if (t.kind === 'photos') { openShow(t); return; }
+  if (t.kind === 'info') {
+    if (t.source === 'nowplaying') { Backend.run({ type: 'media', value: 'playpause' }, t.label + ': Play/Pause'); }
+    else { toast(t.label, 'Live-Kachel: zeigt nur Werte vom Mac an.', ''); }
+    return;
+  }
+  if (t.action) { Backend.run(t.action, t.label); }
+});
+
+/* ---------- Dialog-Grundgeruest ---------- */
+function openSheet(html) {
+  $('sheet').innerHTML = html;
+  addClass($('ov'), 'show');
+  $('ov').scrollTop = 0;
+}
+function closeSheet() { rmClass($('ov'), 'show'); $('sheet').innerHTML = ''; editIndex = -1; draft = null; }
+
+/* ---------- Editor ---------- */
+function newTile() {
+  return { id: 't' + new Date().getTime(), kind: 'button', label: 'Neuer Button', icon: 'bolt', color: '#3a86ff',
+    action: { type: 'open_app', value: '' } };
+}
+function openEditor(i) {
+  editIndex = i;
+  draft = i < 0 ? newTile() : clone(config.tiles[i]);
+  if (!draft.action) { draft.action = { type: 'open_app', value: '' }; }
+  if (!draft.source) { draft.source = 'clock'; }
+  if (!draft.folder) { draft.folder = '~/Pictures/StreamDeck'; }
+  if (!draft.interval) { draft.interval = 8; }
+  drawEditor();
+}
+function opts(list, sel) {
+  var h = '';
+  for (var i = 0; i < list.length; i++) {
+    h += '<option value="' + esc(list[i].id) + '"' + (list[i].id === sel ? ' selected' : '') + '>' + esc(list[i].label) + '</option>';
+  }
+  return h;
+}
+function drawEditor() {
+  var d = draft, at = findType(d.action.type), h = [], i;
+  h.push('<h2>' + (editIndex < 0 ? 'Kachel hinzufügen' : 'Kachel bearbeiten') + '</h2>');
+  h.push('<p class="hint">Änderungen werden erst mit Speichern übernommen.</p>');
+  h.push('<div class="prev" id="prev"></div>');
+
+  h.push('<div class="cf"><div class="half"><label class="lab" for="fLabel">Name</label>' +
+    '<input class="inp" id="fLabel" maxlength="24" value="' + esc(d.label) + '"></div>');
+  h.push('<div class="half"><label class="lab" for="fKind">Kachel-Typ</label><select class="inp" id="fKind">' +
+    opts([{ id: 'button', label: 'Button (Aktion)' }, { id: 'volume', label: 'Lautstärke-Regler' }, { id: 'info', label: 'Live-Info' }, { id: 'photos', label: 'Fotoalbum' }], d.kind) +
+    '</select></div></div>');
+
+  if (d.kind === 'button') {
+    h.push('<label class="lab" for="fType">Aktion</label><select class="inp" id="fType">' + opts(ACTION_TYPES, at.id) + '</select>');
+    if (at.options) {
+      var o = [];
+      for (i = 0; i < at.options.length; i++) { o.push({ id: at.options[i], label: at.options[i] }); }
+      if (at.options.indexOf(d.action.value) < 0) { d.action.value = at.options[0]; }
+      h.push('<label class="lab" for="fVal">Wert</label><select class="inp" id="fVal">' + opts(o, d.action.value) + '</select>');
+    } else {
+      h.push('<label class="lab" for="fVal">Wert</label><input class="inp" id="fVal" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="' +
+        esc(at.ph) + '" value="' + esc(d.action.value) + '">');
+    }
+    h.push('<p class="hint">' + esc(at.help) + '</p><code class="cmd" id="cmdPrev"></code>');
+  } else if (d.kind === 'photos') {
+    var iv = [];
+    for (i = 0; i < INTERVALS.length; i++) { iv.push({ id: '' + INTERVALS[i], label: 'alle ' + INTERVALS[i] + ' Sekunden' }); }
+    h.push('<div class="cf"><div class="half"><label class="lab" for="fFolder">Ordner auf dem Mac</label>' +
+      '<input class="inp" id="fFolder" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="~/Pictures/StreamDeck" value="' + esc(d.folder) + '"></div>' +
+      '<div class="half"><label class="lab" for="fInt">Bildwechsel</label><select class="inp" id="fInt">' + opts(iv, '' + d.interval) + '</select></div></div>');
+    h.push('<label class="lab" for="fFiles">Zum Ausprobieren: Bilder von diesem Gerät</label>' +
+      '<input class="inp" id="fFiles" type="file" accept="image/*" multiple style="padding-top:9px">' +
+      '<p class="hint">Nur für diese Vorschau und nicht gespeichert. Später zeigt die Kachel die Bilder aus dem Mac-Ordner.' +
+      (testPhotos.length ? ' Gerade gewählt: ' + testPhotos.length + ' Bilder.' : '') + '</p>');
+  } else if (d.kind === 'info') {
+    h.push('<label class="lab" for="fSrc">Quelle</label><select class="inp" id="fSrc">' + opts(INFO_SOURCES, d.source) + '</select>');
+  }
+
+  if (d.kind === 'button') {
+    h.push('<span class="lab">Symbol</span><div class="pick cf">');
+    for (i = 0; i < ICON_CHOICES.length; i++) {
+      h.push('<a data-icon="' + ICON_CHOICES[i] + '"' + (ICON_CHOICES[i] === d.icon ? ' class="sel"' : '') + '>' + svg(ICON_CHOICES[i]) + '</a>');
+    }
+    h.push('</div>');
+  }
+  h.push('<span class="lab">Farbe</span><div class="cf">');
+  for (i = 0; i < COLORS.length; i++) {
+    h.push('<a class="sw' + (COLORS[i] === d.color ? ' sel' : '') + '" data-color="' + COLORS[i] + '" style="background:' + COLORS[i] + '"></a>');
+  }
+  h.push('</div>');
+
+  h.push('<div class="row cf">');
+  if (editIndex >= 0) {
+    h.push('<button class="btn ghost" data-do="left"' + (editIndex === 0 ? ' disabled' : '') + '>&#9664; Nach vorn</button>');
+    h.push('<button class="btn ghost" data-do="right"' + (editIndex >= config.tiles.length - 1 ? ' disabled' : '') + '>Nach hinten &#9654;</button>');
+  }
+  if (d.kind === 'button') { h.push('<button class="btn ghost" data-do="test">Testen</button>'); }
+  h.push('</div><div class="row cf">');
+  if (editIndex >= 0) { h.push('<button class="btn red" data-do="del" id="bDel">Löschen</button>'); }
+  h.push('<span class="right"><button class="btn ghost" data-do="cancel">Abbrechen</button><button class="btn pri" data-do="save">Speichern</button></span></div>');
+
+  openSheet(h.join(''));
+  drawPreview();
+}
+function readForm() {
+  if (!draft) { return; }
+  var f;
+  if ((f = $('fLabel'))) { draft.label = f.value; }
+  if ((f = $('fVal'))) { draft.action.value = f.value; }
+  if ((f = $('fSrc'))) { draft.source = f.value; }
+  if ((f = $('fFolder'))) { draft.folder = f.value; }
+  if ((f = $('fInt'))) { draft.interval = parseInt(f.value, 10); }
+}
+function cleanTile(d) {
+  var t = { id: d.id, kind: d.kind, label: d.label || 'Ohne Namen', icon: d.icon, color: d.color };
+  if (d.kind === 'button') { t.action = { type: d.action.type, value: d.action.value }; }
+  if (d.kind === 'info') { t.source = d.source; t.icon = d.source === 'cpu' ? 'cpu' : (d.source === 'nowplaying' ? 'music' : 'clock'); }
+  if (d.kind === 'volume') { t.icon = 'volume'; }
+  if (d.kind === 'photos') { t.icon = 'image'; t.folder = d.folder; t.interval = d.interval; }
+  return t;
+}
+function drawPreview() {
+  var p = $('prev');
+  if (!p) { return; }
+  var t = cleanTile(draft);
+  p.style.fontSize = (132 / 9).toFixed(2) + 'px';
+  p.innerHTML = '<div class="tile" style="background:' + esc(t.color) + ';color:' + inkFor(t.color) + '">' + tileInner(t) + '</div>';
+  updateLive();
+  if ($('cmdPrev')) { $('cmdPrev').textContent = macCommand(t.action); }
+}
+
+$('sheet').addEventListener('input', function () { readForm(); drawPreview(); }, false);
+$('sheet').addEventListener('change', function (e) {
+  var id = e.target.id;
+  if (!draft) { return; }
+  readForm();
+  if (id === 'fFiles') {
+    var files = e.target.files, k;
+    for (k = 0; k < testPhotos.length; k++) { try { URL.revokeObjectURL(testPhotos[k]); } catch (er) {} }
+    testPhotos = [];
+    for (k = 0; k < files.length && k < 50; k++) { testPhotos.push(URL.createObjectURL(files[k])); }
+    resetPhotoTiles(); drawEditor(); return;
+  }
+  if (id === 'fKind') {
+    draft.kind = e.target.value;
+    if (editIndex < 0 && draft.label === 'Neuer Button' && draft.kind === 'photos') { draft.label = 'Fotos'; draft.color = '#2b2f3a'; }
+    drawEditor();
+  }
+  else if (id === 'fType') {
+    draft.action.type = e.target.value;
+    var at = findType(draft.action.type);
+    draft.action.value = at.options ? at.options[0] : '';
+    drawEditor();
+  } else { drawPreview(); }
+}, false);
+var delArmed = false;
+$('sheet').addEventListener('click', function (e) {
+  var el = closestAttr(e.target, 'data-icon', $('sheet'));
+  if (el && draft) { draft.icon = el.getAttribute('data-icon'); readForm(); drawEditor(); return; }
+  el = closestAttr(e.target, 'data-color', $('sheet'));
+  if (el && draft) { draft.color = el.getAttribute('data-color'); readForm(); drawEditor(); return; }
+  el = closestAttr(e.target, 'data-do', $('sheet'));
+  if (!el || el.disabled) { return; }
+  var act = el.getAttribute('data-do');
+  if (act !== 'del') { delArmed = false; }
+  if (draft) { readForm(); }
+  if (act === 'cancel' || act === 'close') { closeSheet(); return; }
+  if (act === 'test') { Backend.run(draft.action, draft.label + ' (Test)'); return; }
+  if (act === 'save') {
+    var t = cleanTile(draft);
+    if (editIndex < 0) { config.tiles.push(t); } else { config.tiles[editIndex] = t; }
+    Backend.saveConfig(config); closeSheet(); render(); toast('Gespeichert', t.label, ''); return;
+  }
+  if (act === 'del') {
+    if (!delArmed) { delArmed = true; el.textContent = 'Wirklich löschen?'; return; }
+    delArmed = false;
+    var gone = config.tiles.splice(editIndex, 1)[0];
+    Backend.saveConfig(config); closeSheet(); render(); toast('Gelöscht', gone.label, ''); return;
+  }
+  if (act === 'left' || act === 'right') {
+    var j = editIndex + (act === 'left' ? -1 : 1);
+    if (j < 0 || j >= config.tiles.length) { return; }
+    var tmp = config.tiles[j]; config.tiles[j] = config.tiles[editIndex]; config.tiles[editIndex] = tmp;
+    editIndex = j; Backend.saveConfig(config); render(); drawEditor(); return;
+  }
+  if (act === 'apply') {
+    try {
+      var c = JSON.parse($('fJson').value);
+      if (!c || !c.tiles || !c.tiles.length) { throw new Error('tiles fehlt'); }
+      if (!c.settings) { c.settings = clone(DEFAULT_CONFIG.settings); }
+      config = c; Backend.saveConfig(config); closeSheet(); render(); toast('Konfiguration übernommen', c.tiles.length + ' Kacheln', '');
+    } catch (err) { $('jsonErr').textContent = 'Das ist kein gültiges JSON mit "tiles": ' + err.message; }
+    return;
+  }
+  if (act === 'select') {
+    var ta = $('fJson'); ta.focus(); ta.setSelectionRange(0, ta.value.length);
+    try { if (navigator.clipboard) { navigator.clipboard.writeText(ta.value).then(function () { toast('Kopiert', 'JSON liegt in der Zwischenablage.', ''); }, function () {}); } } catch (er) {}
+    return;
+  }
+  if (act === 'reset') {
+    if (!delArmed) { delArmed = true; el.textContent = 'Wirklich zurücksetzen?'; return; }
+    delArmed = false; config = clone(DEFAULT_CONFIG); Backend.saveConfig(config); closeSheet(); render(); toast('Zurückgesetzt', 'Beispielkacheln wiederhergestellt.', '');
+  }
+}, false);
+$('ov').addEventListener('click', function (e) { if (e.target === $('ov')) { closeSheet(); } }, false);
+
+/* ---------- Config-Dialog ---------- */
+function iosVersion() {
+  var m = navigator.userAgent.match(/OS (\d+)_(\d+)(?:_(\d+))? like Mac OS X/);
+  if (m) { return 'iOS ' + m[1] + '.' + m[2] + (m[3] ? '.' + m[3] : ''); }
+  if (/Macintosh/.test(navigator.userAgent) && 'ontouchend' in document) { return 'iPadOS 13 oder neuer'; }
+  return 'kein iPad erkannt';
+}
+function openConfig() {
+  var h = [];
+  h.push('<h2>Konfiguration</h2><p class="hint">So sieht die spätere config.json auf dem Mac aus. Du kannst sie hier kopieren oder eine geänderte Fassung einfügen.</p>');
+  h.push('<textarea class="inp" id="fJson" rows="14" autocapitalize="off" autocorrect="off" spellcheck="false">' + esc(JSON.stringify(config, null, 2)) + '</textarea>');
+  h.push('<p class="hint" id="jsonErr" style="color:#ff8a9b"></p>');
+  h.push('<div class="cf"><div class="half"><label class="lab" for="fCols">Spalten quer</label><select class="inp" id="fCols">' + colOpts(config.settings.columns) + '</select></div>');
+  h.push('<div class="half"><label class="lab" for="fColsP">Spalten hochkant</label><select class="inp" id="fColsP">' + colOpts(config.settings.columnsPortrait) + '</select></div></div>');
+  h.push('<p class="hint">Dieses Gerät: ' + esc(iosVersion()) + '</p>');
+  h.push('<div class="row cf"><button class="btn ghost" data-do="select">Alles markieren</button><button class="btn red" data-do="reset">Zurücksetzen</button>');
+  h.push('<span class="right"><button class="btn ghost" data-do="close">Schließen</button><button class="btn pri" data-do="apply">Übernehmen</button></span></div>');
+  openSheet(h.join(''));
+}
+function colOpts(sel) {
+  var o = [];
+  for (var n = 3; n <= 8; n++) { o.push({ id: '' + n, label: n + ' Spalten' }); }
+  return opts(o, '' + sel);
+}
+$('sheet').addEventListener('change', function (e) {
+  if (e.target.id === 'fCols' || e.target.id === 'fColsP') {
+    config.settings[e.target.id === 'fCols' ? 'columns' : 'columnsPortrait'] = parseInt(e.target.value, 10);
+    Backend.saveConfig(config); render();
+    $('fJson').value = JSON.stringify(config, null, 2);
+  }
+}, false);
+
+/* ---------- Kopfzeile ---------- */
+$('bEdit').addEventListener('click', function () {
+  editMode = !editMode;
+  $('bEdit').textContent = editMode ? 'Fertig' : 'Bearbeiten';
+  $('bEdit').className = editMode ? 'btn on' : 'btn';
+  render();
+  if (editMode) { toast('Bearbeiten-Modus', 'Tippe eine Kachel zum Ändern oder Verschieben, oder auf Hinzufügen.', ''); }
+}, false);
+$('bCfg').addEventListener('click', openConfig, false);
+
+var resizeTimer = null;
+function onResize() { clearTimeout(resizeTimer); resizeTimer = setTimeout(render, 120); }
+window.addEventListener('resize', onResize, false);
+window.addEventListener('orientationchange', onResize, false);
+/* iOS 11.3+ macht Touch-Listener am document passiv: ausdruecklich passive:false setzen */
+var noPassive = false;
+try {
+  window.addEventListener('sdtest', null, Object.defineProperty({}, 'passive', { get: function () { noPassive = { passive: false }; return false; } }));
+} catch (e) { noPassive = false; }
+document.addEventListener('touchmove', function (e) {
+  /* Gummiband-Scrollen der ganzen Seite im Vollbild verhindern, Dialoge duerfen scrollen */
+  if (!hasClass($('ov'), 'show') && document.body.scrollHeight <= window.innerHeight) { e.preventDefault(); }
+}, noPassive);
+
+/* ---------- Diashow ---------- */
+var show = { tile: null, list: [], n: 0, timer: null, calm: null };
+function resetPhotoTiles() { setLive('photo', function (el) { el.removeAttribute('data-n'); }); updateLive(); }
+function showPaint() {
+  var img = $('showImg');
+  img.style.opacity = '0';
+  setTimeout(function () {
+    img.style.backgroundImage = 'url("' + show.list[show.n] + '")'; img.style.opacity = '1';
+  }, 250);
+  $('showCap').textContent = show.tile.label + ' · Bild ' + (show.n + 1) + ' von ' + show.list.length +
+    (testPhotos.length || window.SD_LIVE ? '' : ' (Beispielbilder)');
+}
+function showStep(dir) {
+  show.n = (show.n + dir + show.list.length) % show.list.length; showPaint(); showArm();
+}
+function showArm() {
+  clearInterval(show.timer);
+  show.timer = setInterval(function () { showStep(1); }, (parseInt(show.tile.interval, 10) || 8) * 1000);
+}
+function showUi() {
+  rmClass($('show'), 'calm'); clearTimeout(show.calm);
+  show.calm = setTimeout(function () { addClass($('show'), 'calm'); }, 3000);
+}
+function openShow(t) {
+  Backend.listPhotos(t, function (list) {
+    show.tile = t; show.list = list; show.n = 0;
+    addClass($('show'), 'on'); showPaint(); showArm(); showUi();
+  });
+}
+function closeShow() { clearInterval(show.timer); clearTimeout(show.calm); rmClass($('show'), 'on'); }
+$('showL').addEventListener('click', function () { showStep(-1); showUi(); }, false);
+$('showR').addEventListener('click', function () { showStep(1); showUi(); }, false);
+$('showM').addEventListener('click', showUi, false);
+$('showX').addEventListener('click', closeShow, false);
+
+Backend.loadConfig(function (c) { config = c; render(); });
+})();
+</script>
+</body>
+</html>

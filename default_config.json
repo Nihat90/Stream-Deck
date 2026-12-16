@@ -1,0 +1,148 @@
+{
+  "version": 1,
+  "settings": {
+    "columns": 5,
+    "columnsPortrait": 4
+  },
+  "tiles": [
+    {
+      "id": "t1",
+      "kind": "info",
+      "label": "Uhrzeit",
+      "icon": "clock",
+      "color": "#2b2f3a",
+      "source": "clock"
+    },
+    {
+      "id": "t2",
+      "kind": "info",
+      "label": "CPU",
+      "icon": "cpu",
+      "color": "#3a86ff",
+      "source": "cpu"
+    },
+    {
+      "id": "t3",
+      "kind": "info",
+      "label": "Läuft gerade",
+      "icon": "music",
+      "color": "#1db954",
+      "source": "nowplaying"
+    },
+    {
+      "id": "t4",
+      "kind": "volume",
+      "label": "Lautstärke",
+      "icon": "volume",
+      "color": "#ff6b35"
+    },
+    {
+      "id": "t5",
+      "kind": "button",
+      "label": "Play/Pause",
+      "icon": "playpause",
+      "color": "#2b2f3a",
+      "action": {
+        "type": "media",
+        "value": "playpause"
+      }
+    },
+    {
+      "id": "t6",
+      "kind": "button",
+      "label": "Zurück",
+      "icon": "prev",
+      "color": "#2b2f3a",
+      "action": {
+        "type": "media",
+        "value": "previous"
+      }
+    },
+    {
+      "id": "t7",
+      "kind": "button",
+      "label": "Weiter",
+      "icon": "next",
+      "color": "#2b2f3a",
+      "action": {
+        "type": "media",
+        "value": "next"
+      }
+    },
+    {
+      "id": "t8",
+      "kind": "button",
+      "label": "Spotify",
+      "icon": "app",
+      "color": "#1db954",
+      "action": {
+        "type": "open_app",
+        "value": "Spotify"
+      }
+    },
+    {
+      "id": "t9",
+      "kind": "button",
+      "label": "Screenshot",
+      "icon": "camera",
+      "color": "#06b6d4",
+      "action": {
+        "type": "shortcut",
+        "value": "cmd+shift+4"
+      }
+    },
+    {
+      "id": "t10",
+      "kind": "button",
+      "label": "YouTube",
+      "icon": "globe",
+      "color": "#ef4444",
+      "action": {
+        "type": "open_url",
+        "value": "https://www.youtube.com"
+      }
+    },
+    {
+      "id": "t11",
+      "kind": "button",
+      "label": "Mikro aus",
+      "icon": "mic",
+      "color": "#e0115f",
+      "action": {
+        "type": "applescript",
+        "value": "set volume input volume 0"
+      }
+    },
+    {
+      "id": "t12",
+      "kind": "button",
+      "label": "Bildschirm aus",
+      "icon": "lock",
+      "color": "#64748b",
+      "action": {
+        "type": "shell",
+        "value": "pmset displaysleepnow"
+      }
+    },
+    {
+      "id": "t13",
+      "kind": "button",
+      "label": "Neues Fenster",
+      "icon": "folder",
+      "color": "#ffbe0b",
+      "action": {
+        "type": "applescript",
+        "value": "tell application \"Finder\" to make new Finder window"
+      }
+    },
+    {
+      "id": "t14",
+      "kind": "photos",
+      "label": "Fotos",
+      "icon": "image",
+      "color": "#2b2f3a",
+      "folder": "~/Pictures/StreamDeck",
+      "interval": 8
+    }
+  ]
+}

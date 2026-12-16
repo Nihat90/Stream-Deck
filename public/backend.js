@@ -7,10 +7,10 @@
 
   var CLIENT_ID = 'c' + new Date().getTime() + Math.floor(Math.random() * 1000);
 
-  function xhr(method, url, body, cb) {
+  function xhr(method, url, body, cb, timeout) {
     var r = new XMLHttpRequest();
     r.open(method, url, true);
-    r.timeout = 10000;
+    r.timeout = timeout || 10000;
     if (body !== undefined) { r.setRequestHeader('Content-Type', 'application/json'); }
     r.onreadystatechange = function () {
       if (r.readyState !== 4) { return; }
@@ -23,14 +23,28 @@
     r.send(body === undefined ? null : JSON.stringify(body));
   }
 
+  /* Verstaendliche Meldung statt "Mac nicht erreichbar" fuer jeden Fehler */
+  function ytmErr(err) {
+    if (err === 404) { return 'Der Server auf dem Mac ist noch die alte Version. Bitte im Terminal Ctrl+C drücken und start.command neu starten.'; }
+    if (err === 'timeout') { return 'Der Mac antwortet nicht. Wartet dort eine Abfrage „Terminal möchte … steuern“? Dann auf OK klicken und erneut versuchen.'; }
+    if (err === 500) { return 'Fehler im Server auf dem Mac. Bitte die Meldung im Terminalfenster ansehen.'; }
+    return 'Mac nicht erreichbar';
+  }
+
   window.SD_BACKEND = function (api) {
     var mac = api.mac;
     var ws = null, wsOk = false, wsFails = 0, pollTimer = null, retryTimer = null;
     var pending = {}, seq = 0;
     var photoCache = {};   // folder -> { list: [], at: ms, loading: bool }
 
+    var build = null;
     function applyState(s) {
       if (!s) { return; }
+      /* Neue Version auf dem Mac (git pull): Seite neu laden, auch in der Home-Bildschirm-App */
+      if (s.build) {
+        if (build && build !== s.build) { location.reload(); return; }
+        build = s.build;
+      }
       for (var k in s) { if (s.hasOwnProperty(k)) { mac[k] = s[k]; } }
       api.updateLive();
     }
@@ -147,29 +161,30 @@
           cb(err ? 'Mac nicht erreichbar' : (d && d.ok ? '' : ((d && d.error) || 'Fehler')));
         });
       },
-      /* YouTube Music: liest Playlists, Suche und Warteschlange aus dem Browser-Tab auf dem Mac */
+      /* YouTube Music: liest Playlists, Suche und Warteschlange aus dem Browser-Tab auf dem Mac.
+         Das kann dauern (AppleScript + Anfrage im Tab), darum laengere Zeitgrenze. */
       ytmLibrary: function (force, cb) {
         xhr('GET', '/api/ytmusic/library' + (force ? '?refresh=1' : ''), undefined, function (err, d) {
-          if (err || !d) { cb([], 'Mac nicht erreichbar'); return; }
+          if (err || !d) { cb([], ytmErr(err)); return; }
           cb(d.playlists || [], d.ok ? '' : (d.error || 'Fehler'), !!d.notab);
-        });
+        }, 40000);
       },
       ytmSearch: function (q, cb) {
         xhr('GET', '/api/ytmusic/search?q=' + encodeURIComponent(q), undefined, function (err, d) {
-          if (err || !d) { cb([], 'Mac nicht erreichbar'); return; }
+          if (err || !d) { cb([], ytmErr(err)); return; }
           cb(d.results || [], d.ok ? '' : (d.error || 'Fehler'), !!d.notab);
-        });
+        }, 40000);
       },
       ytmQueue: function (cb) {
         xhr('GET', '/api/ytmusic/queue', undefined, function (err, d) {
-          if (err || !d) { cb([], 'Mac nicht erreichbar'); return; }
+          if (err || !d) { cb([], ytmErr(err)); return; }
           cb(d.items || [], d.ok ? '' : (d.error || 'Fehler'), !!d.notab);
-        });
+        }, 40000);
       },
       ytmQueuePlay: function (i, cb) {
         xhr('POST', '/api/ytmusic/queue/' + i, {}, function (err, d) {
-          cb(err || !d ? 'Mac nicht erreichbar' : (d.ok ? '' : (d.error || 'Fehler')));
-        });
+          cb(err || !d ? ytmErr(err) : (d.ok ? '' : (d.error || 'Fehler')));
+        }, 40000);
       },
       run: function (action, label) {
         if (!action || !action.type) { return; }

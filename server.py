@@ -272,6 +272,12 @@ def poll_state():
     else:
         new["source"] = "spotify"
     try:
+        # Aendert sich die Oberflaeche (git pull), laden iPads sie selbst neu
+        new["build"] = "%d-%d" % (os.path.getmtime(os.path.join(PUBLIC, "index.html")),
+                                  os.path.getmtime(os.path.join(PUBLIC, "backend.js")))
+    except OSError:
+        pass
+    try:
         new["output"] = audio.current()
     except Exception:
         pass
@@ -494,6 +500,10 @@ def ytm_call(fn):
         return jsonify(dict(ok=True, **fn()))
     except NoTab:
         return jsonify({"ok": False, "notab": True, "error": "Am Mac ist kein YouTube-Music-Tab offen."})
+    except subprocess.TimeoutExpired:
+        log("YouTube Music: AppleScript-Zeitueberschreitung")
+        return jsonify({"ok": False, "error": "Der Browser auf dem Mac antwortet nicht. Wartet dort eine Abfrage "
+                                              "„Terminal möchte … steuern“? Dann auf OK klicken und erneut versuchen."})
     except Exception as e:  # noqa: BLE001 - Meldung geht ans iPad
         log("YouTube Music:", e)
         return jsonify({"ok": False, "error": str(e)})

@@ -22,3 +22,6 @@ spotify.json
 
 # Zugangsdaten fuer die offizielle Diyanet-API (optional)
 diyanet_login.json
+
+# Sicherung der alten Konfiguration vor dem Umbau auf das neue Layout
+config.vor-neuem-layout.json

@@ -10,6 +10,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import socket
 import subprocess
 import sys
@@ -20,6 +21,7 @@ from urllib.parse import quote
 from flask import Flask, abort, jsonify, redirect, request, send_file, send_from_directory
 from flask_sock import Sock
 
+import football
 import prayer
 from audio_output import AudioOutput
 from photos_library import PhotosLibrary
@@ -41,6 +43,7 @@ LIBRARY_CACHE = os.path.join(BASE, ".cache", "library")
 app = Flask(__name__, static_folder=None)
 sock = Sock(app)
 app.register_blueprint(prayer.bp)  # Gebetszeiten: /api/prayer...
+app.register_blueprint(football.bp)  # Laufschrift naechstes Spiel: /api/football
 lock = threading.Lock()
 clients = set()
 state = {"volume": 0, "muted": False, "cpu": 0, "playing": False,
@@ -93,9 +96,30 @@ def load_config():
     return {"version": 1, "settings": {"columns": 5, "columnsPortrait": 4}, "tiles": []}
 
 
+BACKUP_LAYOUT_FILE = os.path.join(BASE, "config.vor-neuem-layout.json")
+
+
+def layout_version(cfg):
+    try:
+        return int((cfg.get("settings") or {}).get("layoutVersion") or 1)
+    except (TypeError, ValueError, AttributeError):
+        return 1
+
+
 def save_config(cfg):
     if not isinstance(cfg, dict) or not isinstance(cfg.get("tiles"), list):
         raise ValueError("Ungueltige Konfiguration")
+    # Das iPad baut alte Konfigurationen einmalig auf das neue Layout um. Vorher die
+    # bisherige config.json sichern (nur einmal, eine vorhandene Sicherung bleibt).
+    if os.path.exists(CONFIG_FILE) and not os.path.exists(BACKUP_LAYOUT_FILE):
+        try:
+            with open(CONFIG_FILE, encoding="utf-8") as f:
+                old = json.load(f)
+            if layout_version(old) < 2 <= layout_version(cfg):
+                shutil.copyfile(CONFIG_FILE, BACKUP_LAYOUT_FILE)
+                log("Sicherung vor dem neuen Layout:", BACKUP_LAYOUT_FILE)
+        except (OSError, ValueError) as e:
+            log("Sicherung fehlgeschlagen:", e)
     tmp = CONFIG_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(cfg, f, ensure_ascii=False, indent=2)

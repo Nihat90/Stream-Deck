@@ -38,8 +38,13 @@
   /* ---------- Stil (eigener Block, damit index.html unberuehrt bleibt) ---------- */
   var css = '.pr .prn{font-size:1.05em;font-weight:700;margin-top:.55em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '.pr .big{font-size:2.1em;margin-top:.1em}' +
-    '.pr.soon .big{-webkit-animation:prb 1s infinite alternate;animation:prb 1s infinite alternate}' +
-    '@-webkit-keyframes prb{from{opacity:1}to{opacity:.45}}@keyframes prb{from{opacity:1}to{opacity:.45}}' +
+    '.pr .cap b{font-weight:700;opacity:1}' +
+    /* letzte Minuten: pulsierender heller Rand ueber der Kachel (nur opacity, schont das alte iPad) */
+    '.prglow{position:absolute;top:0;left:0;right:0;bottom:0;border:.22em solid #fff;border-radius:inherit;opacity:0;pointer-events:none}' +
+    '.pr.soon .prglow{-webkit-animation:prb .9s ease-in-out infinite alternate;animation:prb .9s ease-in-out infinite alternate}' +
+    '.pr.soon .sub{opacity:1;font-weight:700}' +
+    '@-webkit-keyframes prb{from{opacity:0}to{opacity:.95}}@keyframes prb{from{opacity:0}to{opacity:.95}}' +
+    '.napping .pr.soon .prglow{-webkit-animation:none;animation:none}' +
     '.prt{width:100%;border-collapse:collapse;margin-top:14px;font-size:20px}' +
     '.prt td{padding:10px 14px;border-bottom:1px solid #262a34}.prt td.t{text-align:right;font-weight:700;font-family:Menlo,Courier,monospace}' +
     '.prt tr.past td{color:#6b7280}.prt tr.nx td{background:#1d3a2a;color:#fff}.prt tr.nx td.t{color:#4ade80}' +
@@ -129,8 +134,8 @@
   /* ---------- Kachel ---------- */
   function tileInner(t) {
     var esc = api.esc, id = placeId(t);
-    return '<div class="in pr" data-pr="tile" data-place="' + esc(id) + '" data-name="' + esc(placeName(t)) + '">' +
-      '<div class="cap">' + esc(t.label) + '</div>' +
+    return '<div class="in pr" data-pr="tile" data-place="' + esc(id) + '" data-name="' + esc(placeName(t)) + '" data-base="' + esc(t.color || '#2b2f3a') + '">' +
+      '<div class="prglow"></div><div class="cap"><b data-live="time"></b> · ' + esc(t.label) + '</div>' +
       '<div class="prn" data-pr="name"></div><div class="big" data-pr="cd"></div>' +
       '<div class="sub" data-pr="sub"></div></div>';
   }
@@ -162,7 +167,34 @@
     set(el, 'name', NAMES[nx.idx] + ' ' + nx.day.str[nx.idx]);
     set(el, 'cd', countdown(left));
     set(el, 'sub', (api.live ? name : 'Beispielzeiten') || NAMES[nx.idx]);
-    var soon = left < 15 * 60000;
+    warn(el, left, nx.idx);
+  }
+
+  /* Warnhinweis: ab WARN_MIN Minuten vorher faerbt sich die Kachel stufenlos rot,
+     in den letzten SOON_MIN Minuten pulsiert zusaetzlich ein heller Rand. */
+  var WARN_MIN = 60, SOON_MIN = 15, RED = [214, 40, 57];
+  function rgb(hex) {
+    var h = String(hex || '').replace('#', '');
+    if (h.length === 3) { h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2); }
+    var n = parseInt(h, 16);
+    return isNaN(n) || h.length !== 6 ? [43, 47, 58] : [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function warn(el, left, idx) {
+    var tile = el.parentNode, f = 1 - left / (WARN_MIN * 60000), base = rgb(el.getAttribute('data-base')), c, i, bg;
+    f = Math.max(0, Math.min(1, f));
+    f = f * f * (3 - 2 * f); /* weich ein- und auslaufen */
+    if (f <= 0) { bg = el.getAttribute('data-base') || '#2b2f3a'; }
+    else {
+      c = [];
+      for (i = 0; i < 3; i++) { c.push(Math.round(base[i] + (RED[i] - base[i]) * f)); }
+      bg = 'rgb(' + c.join(',') + ')';
+    }
+    if (tile && tile.getAttribute('data-bg') !== bg) {
+      tile.setAttribute('data-bg', bg); tile.style.background = bg;
+      if (f > 0) { tile.style.color = '#fff'; }
+    }
+    var soon = left < SOON_MIN * 60000;
+    if (soon) { set(el, 'sub', 'Noch ' + Math.max(1, Math.ceil(left / 60000)) + ' Min.!'); }
     if (soon !== (el.className.indexOf(' soon') > -1)) { el.className = 'in pr' + (soon ? ' soon' : ''); }
   }
 

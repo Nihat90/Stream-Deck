@@ -3,7 +3,7 @@
 
 Startet einen Webserver im WLAN, liefert die iPad-Oberflaeche aus (Ordner public/),
 speichert die Kacheln in config.json, fuehrt Aktionen auf dem Mac aus und schickt
-Live-Werte (CPU, Lautstaerke, Spotify) per WebSocket an das iPad.
+Live-Werte (CPU, Lautstaerke, Spotify/YouTube Music) per WebSocket an das iPad.
 """
 import hashlib
 import json
@@ -21,8 +21,10 @@ from flask import Flask, abort, jsonify, redirect, request, send_file, send_from
 from flask_sock import Sock
 
 import prayer
+from audio_output import AudioOutput
 from photos_library import PhotosLibrary
 from spotify_api import SpotifyError, SpotifyWeb
+from ytmusic import YouTubeMusic
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 PUBLIC = os.path.join(BASE, "public")
@@ -42,7 +44,8 @@ app.register_blueprint(prayer.bp)  # Gebetszeiten: /api/prayer...
 lock = threading.Lock()
 clients = set()
 state = {"volume": 0, "muted": False, "cpu": 0, "playing": False,
-         "title": "", "artist": "", "pos": 0, "len": 0, "spotify": False, "art": "", "shuffle": False}
+         "title": "", "artist": "", "pos": 0, "len": 0, "spotify": False, "art": "", "shuffle": False,
+         "source": "spotify", "output": ""}
 
 
 # ---------------------------------------------------------------- Hilfen
@@ -55,6 +58,10 @@ def osascript(script, timeout=5):
     if r.returncode != 0:
         raise RuntimeError(r.stderr.strip() or "osascript-Fehler")
     return r.stdout.strip()
+
+
+ytm = YouTubeMusic(osascript, log)
+audio = AudioOutput()
 
 
 def as_str(s):
@@ -149,9 +156,30 @@ def run_action(action):
                "shuffle": "set shuffling to not shuffling"}.get(v)
         if not cmd:
             raise ValueError("Medien: playpause, next, previous oder shuffle")
-        osascript('tell application "Spotify" to ' + cmd)
+        with lock:
+            src = state.get("source")
+        if src == "ytmusic" and v != "shuffle":
+            ytm.control(v)  # YouTube Music im Browser ist gerade der Player
+        else:
+            osascript('tell application "Spotify" to ' + cmd)
     elif t == "spotify_play":
+        ytm.pause_quietly()
         osascript('tell application "Spotify" to play track ' + as_str(spotify_uri(v)), timeout=15)
+        with lock:
+            state["source"] = "spotify"
+    elif t == "ytmusic":
+        # Spotify anhalten, damit nicht zwei Sachen gleichzeitig laufen
+        try:
+            osascript('if application "Spotify" is running then tell application "Spotify" to pause')
+        except Exception:  # noqa: BLE001
+            pass
+        ytm.play(v)
+        with lock:
+            state["source"] = "ytmusic"
+    elif t == "audio_output":
+        name = audio.set(v)
+        with lock:
+            state["output"] = name
     elif t == "shell":
         # Laeuft im Hintergrund, damit lange Befehle das iPad nicht blockieren.
         subprocess.Popen(["/bin/zsh", "-lc", v], stdout=subprocess.DEVNULL,
@@ -231,6 +259,20 @@ def poll_state():
             new.update(spotify=True, playing=s == "playing", title=title, artist=artist,
                        pos=int(pos or 0), len=int(length or 0),
                        art=art if art.startswith("https://") else "", shuffle=shuffle == "true")
+    except Exception:
+        pass
+    # YouTube Music zeigen, wenn Spotify nicht spielt und im Browser ein YouTube-Music-Tab offen ist.
+    # Ist beides pausiert, bleibt der Player aktiv, der zuletzt gespielt hat.
+    yt = None if new.get("playing") else ytm.status()
+    with lock:
+        prev = state.get("source")
+    if yt and (yt["playing"] or prev == "ytmusic"):
+        new.update(yt)
+        new["source"] = "ytmusic"
+    else:
+        new["source"] = "spotify"
+    try:
+        new["output"] = audio.current()
     except Exception:
         pass
     with lock:

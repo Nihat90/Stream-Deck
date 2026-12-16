@@ -106,12 +106,12 @@
     {
       "id": "t10",
       "kind": "button",
-      "label": "YouTube",
-      "icon": "globe",
+      "label": "YouTube Music",
+      "icon": "music",
       "color": "#ef4444",
       "action": {
-        "type": "open_url",
-        "value": "https://www.youtube.com"
+        "type": "ytmusic",
+        "value": ""
       }
     },
     {
@@ -155,6 +155,17 @@
       "color": "#2b2f3a",
       "interval": 8,
       "source": "album"
+    },
+    {
+      "id": "t15",
+      "kind": "button",
+      "label": "Soundbar",
+      "icon": "speaker",
+      "color": "#8338ec",
+      "action": {
+        "type": "audio_output",
+        "value": "Soundbar|MacBook"
+      }
     }
   ]
 }

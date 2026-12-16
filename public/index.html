@@ -111,6 +111,12 @@ textarea.inp{height:auto;padding:10px 12px;font-family:Menlo,Courier,monospace;f
 .ph{position:absolute;top:0;left:0;right:0;bottom:0;background:#111 center/cover no-repeat;-webkit-transition:opacity .4s;transition:opacity .4s}
 .phcap{position:absolute;left:0;right:0;bottom:0;padding:1.6em .5em .5em;background:-webkit-linear-gradient(top,rgba(0,0,0,0),rgba(0,0,0,.65));background:linear-gradient(to bottom,rgba(0,0,0,0),rgba(0,0,0,.65));color:#fff;text-align:center}
 .show{position:fixed;top:0;left:0;right:0;bottom:0;background:#000;z-index:70;display:none}
+/* Ruhemodus: schwarz mit gedimmter Uhr, liegt ueber allem */
+.nap{position:fixed;top:0;left:0;right:0;bottom:0;background:#000;z-index:90;display:none;cursor:pointer;text-align:center}
+.nap.on{display:block}
+.nap .nt{position:absolute;left:0;right:0;font-size:96px;line-height:1;font-weight:200;color:#3a3d45;letter-spacing:2px;
+ -webkit-transition:top 1s;transition:top 1s}
+.nap .nd{display:block;font-size:20px;font-weight:400;letter-spacing:0;margin-top:14px;color:#2c2f36}
 .show.on{display:block}
 .show .img{position:absolute;top:0;left:0;right:0;bottom:0;background:center/contain no-repeat;-webkit-transition:opacity .5s;transition:opacity .5s}
 .show .zl,.show .zr{position:absolute;top:0;bottom:0;width:30%;cursor:pointer}
@@ -181,6 +187,7 @@ textarea.inp{height:auto;padding:10px 12px;font-family:Menlo,Courier,monospace;f
 <div class="show" id="show"><div class="img" id="showImg"></div>
  <div class="zl" id="showL"></div><div class="zm" id="showM"></div><div class="zr" id="showR"></div>
  <div class="bar2"><span id="showCap"></span><button class="btn" id="showX">Schließen</button></div></div>
+<div class="nap" id="nap"><div class="nt" id="napT"></div></div>
 <div class="toast" id="toast"><b id="tT"></b><span id="tS"></span><code class="cmd" id="tC"></code></div>
 
 <script>
@@ -191,7 +198,7 @@ textarea.inp{height:auto;padding:10px 12px;font-family:Menlo,Courier,monospace;f
 var STORE_KEY = 'streamdeck.config.v1';
 var DEFAULT_CONFIG = {
   version: 1,
-  settings: { columns: 5, columnsPortrait: 4 },
+  settings: { columns: 5, columnsPortrait: 4, sleepMinutes: 5 },
   pages: [{ id: 'main', title: 'Start', kind: 'tiles' }, { id: 'spotify', title: 'Spotify', kind: 'spotify' }],
   tiles: [
     { id: 't1',  kind: 'info',   label: 'Uhrzeit',      icon: 'clock',    color: '#2b2f3a', source: 'clock' },
@@ -203,11 +210,12 @@ var DEFAULT_CONFIG = {
     { id: 't7',  kind: 'button', label: 'Weiter',       icon: 'next',     color: '#2b2f3a', action: { type: 'media', value: 'next' } },
     { id: 't8',  kind: 'button', label: 'Spotify',      icon: 'app',      color: '#1db954', action: { type: 'open_app', value: 'Spotify' } },
     { id: 't9',  kind: 'button', label: 'Screenshot',   icon: 'camera',   color: '#06b6d4', action: { type: 'shortcut', value: 'cmd+shift+4' } },
-    { id: 't10', kind: 'button', label: 'YouTube',      icon: 'globe',    color: '#ef4444', action: { type: 'open_url', value: 'https://www.youtube.com' } },
+    { id: 't10', kind: 'button', label: 'YouTube Music', icon: 'music',   color: '#ef4444', action: { type: 'ytmusic', value: '' } },
     { id: 't11', kind: 'button', label: 'Mikro aus',    icon: 'mic',      color: '#e0115f', action: { type: 'applescript', value: 'set volume input volume 0' } },
     { id: 't12', kind: 'button', label: 'Bildschirm aus', icon: 'lock',   color: '#64748b', action: { type: 'shell', value: 'pmset displaysleepnow' } },
     { id: 't13', kind: 'button', label: 'Neues Fenster', icon: 'folder', color: '#ffbe0b', action: { type: 'applescript', value: 'tell application "Finder" to make new Finder window' } },
-    { id: 't14', kind: 'photos', label: 'Fotos', icon: 'image', color: '#2b2f3a', source: 'album', interval: 8 }
+    { id: 't14', kind: 'photos', label: 'Fotos', icon: 'image', color: '#2b2f3a', source: 'album', interval: 8 },
+    { id: 't15', kind: 'button', label: 'Soundbar',     icon: 'speaker',  color: '#8338ec', action: { type: 'audio_output', value: 'Soundbar|MacBook' } }
   ]
 };
 
@@ -241,10 +249,11 @@ var ICONS = {
   pause:  '<path d="M6 4h4v16H6zM14 4h4v16h-4z"' + F + '/>',
   shuffle:'<path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/>',
   refresh:'<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
-  pencil: '<path d="M4 20l4-1 11-11-3-3L5 16z"/>'
+  pencil: '<path d="M4 20l4-1 11-11-3-3L5 16z"/>',
+  speaker:'<rect x="2" y="8" width="20" height="8" rx="2"/><circle cx="7" cy="12" r="1.5"' + F + '/><circle cx="12" cy="12" r="1.5"' + F + '/><circle cx="17" cy="12" r="1.5"' + F + '/>'
 };
 var ICON_CHOICES = ['image', 'app', 'globe', 'terminal', 'code', 'keyboard', 'playpause', 'play', 'next', 'prev',
-  'volume', 'mute', 'mic', 'camera', 'lock', 'folder', 'music', 'clock', 'cpu', 'bolt', 'star'];
+  'volume', 'speaker', 'mute', 'mic', 'camera', 'lock', 'folder', 'music', 'clock', 'cpu', 'bolt', 'star'];
 var COLORS = ['#2b2f3a', '#64748b', '#e0115f', '#ef4444', '#ff6b35', '#ffbe0b', '#1db954', '#06b6d4', '#3a86ff', '#8338ec'];
 
 var ACTION_TYPES = [
@@ -252,10 +261,12 @@ var ACTION_TYPES = [
   { id: 'open_app',    label: 'App öffnen',            ph: 'Spotify',                  help: 'Name der App wie im Programme-Ordner.' },
   { id: 'open_url',    label: 'URL öffnen',            ph: 'https://www.youtube.com',  help: 'Öffnet im Standardbrowser des Mac.' },
   { id: 'volume',      label: 'Lautstärke',            ph: 'up',                       help: 'up, down oder mute.', options: ['up', 'down', 'mute'] },
-  { id: 'media',       label: 'Medien',                ph: 'playpause',                help: 'playpause, next oder previous.', options: ['playpause', 'next', 'previous'] },
+  { id: 'media',       label: 'Medien',                ph: 'playpause',                help: 'playpause, next oder previous. Steuert Spotify oder YouTube Music, je nachdem was gerade läuft.', options: ['playpause', 'next', 'previous'] },
   { id: 'shell',       label: 'Terminal-Befehl',       ph: 'say "Hallo"',              help: 'Wird auf dem Mac in einer Shell ausgeführt.' },
   { id: 'applescript', label: 'AppleScript',           ph: 'tell application "Music" to playpause', help: 'Wird mit osascript ausgeführt.' },
-  { id: 'spotify_play', label: 'Spotify abspielen',    ph: 'https://open.spotify.com/playlist/…', help: 'Link zu Playlist, Album oder Song (in Spotify: Teilen > Link kopieren). Spielt ihn in der Spotify-App auf dem Mac.' }
+  { id: 'spotify_play', label: 'Spotify abspielen',    ph: 'https://open.spotify.com/playlist/…', help: 'Link zu Playlist, Album oder Song (in Spotify: Teilen > Link kopieren). Spielt ihn in der Spotify-App auf dem Mac.' },
+  { id: 'ytmusic',     label: 'YouTube Music abspielen', ph: 'https://music.youtube.com/playlist?list=…', help: 'Link zu Playlist, Album, Mix oder Song (in YouTube Music: Teilen > Link kopieren). Leer lassen = deine Lieblingssongs. Startet direkt im Browser des Mac; Play/Pause/Weiter-Kacheln steuern dann YouTube Music.' },
+  { id: 'audio_output', label: 'Tonausgang wechseln',  ph: 'Soundbar|MacBook',         help: 'Name des Ausgangs (ein Teil reicht), z. B. Soundbar. Mit | getrennt wechselt jeder Tipp: Soundbar|MacBook. Verbindet gekoppelte Bluetooth-Geräte selbst.' }
 ];
 var INTERVALS = [3, 5, 8, 15, 30, 60];
 var SIZES = [
@@ -331,6 +342,8 @@ function macCommand(a) {
     case 'shell': return v;
     case 'applescript': return osa(v);
     case 'spotify_play': return osa('tell application "Spotify" to play track "' + v + '"');
+    case 'ytmusic': return 'open "' + (v || 'https://music.youtube.com/watch?list=LM') + '"  # danach Play im YouTube-Music-Tab';
+    case 'audio_output': return 'SwitchAudioSource -t output -s "' + v.split('|')[0] + '"';
   }
   return '(unbekannte Aktion)';
 }
@@ -358,7 +371,7 @@ function simulate(a) {
     if (a.value === 'playpause') { mac.playing = !mac.playing; }
     else if (a.value === 'shuffle') { mac.shuffle = !mac.shuffle; }
     else { mac.song = (mac.song + (a.value === 'previous' ? SONGS.length - 1 : 1)) % SONGS.length; mac.pos = 0; mac.playing = true; }
-  } else if (a.type === 'spotify_play') { mac.song = (mac.song + 1) % SONGS.length; mac.pos = 0; mac.playing = true; }
+  } else if (a.type === 'spotify_play' || a.type === 'ytmusic') { mac.song = (mac.song + 1) % SONGS.length; mac.pos = 0; mac.playing = true; }
   updateLive();
 }
 
@@ -448,6 +461,7 @@ var curPage = 0;
 var spotify = { status: null, list: null, error: '', loading: false };
 function normConfig(c) {
   if (!c.settings) { c.settings = { columns: 5, columnsPortrait: 4 }; }
+  if (c.settings.sleepMinutes === undefined) { c.settings.sleepMinutes = 5; }
   if (!c.pages || !c.pages.length) {
     /* Alte config.json ohne Seiten: Startseite plus Spotify-Seite */
     c.pages = [{ id: 'main', title: 'Start', kind: 'tiles' }, { id: 'spotify', title: 'Spotify', kind: 'spotify' }];
@@ -709,6 +723,7 @@ function setLive(key, fn) {
   for (var i = 0; i < els.length; i++) { fn(els[i]); }
 }
 function updateLive() {
+  if (napOn) { return; } /* Ruhemodus: nichts neu zeichnen, spart Rechenzeit */
   var d = new Date(), s = curSong();
   setLive('time', function (el) { el.textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()); });
   setLive('date', function (el) { el.textContent = DAYS[d.getDay()] + ', ' + d.getDate() + '. ' + MONTHS[d.getMonth()]; });
@@ -1133,6 +1148,8 @@ function openConfig() {
   h.push('<p class="hint" id="jsonErr" style="color:#ff8a9b"></p>');
   h.push('<div class="cf"><div class="half"><label class="lab" for="fCols">Spalten quer</label><select class="inp" id="fCols">' + colOpts(config.settings.columns) + '</select></div>');
   h.push('<div class="half"><label class="lab" for="fColsP">Spalten hochkant</label><select class="inp" id="fColsP">' + colOpts(config.settings.columnsPortrait) + '</select></div></div>');
+  h.push('<label class="lab" for="fNap">Ruhemodus</label><select class="inp" id="fNap">' + napOpts(config.settings.sleepMinutes) + '</select>');
+  h.push('<p class="hint">Nach dieser Zeit ohne Berührung wird der Bildschirm schwarz und zeigt nur die Uhr. Ein Tipp holt die Kacheln zurück, ohne etwas auszulösen.</p>');
   h.push('<span class="lab">Seiten</span>' + pagesEditor());
   h.push('<p class="hint">Dieses Gerät: ' + esc(iosVersion()) + '</p>');
   h.push('<div class="row cf"><button class="btn ghost" data-do="select">Alles markieren</button><button class="btn red" data-do="reset">Zurücksetzen</button>');
@@ -1156,6 +1173,11 @@ function pagesEditor() {
   h.push('<p class="hint">Zwischen Seiten wechselst du mit den Tabs oben oder durch Wischen. Kacheln einer entfernten Seite wandern auf die erste Seite.</p>');
   return h.join('');
 }
+function napOpts(sel) {
+  var o = [{ id: '0', label: 'Aus' }], m = [1, 2, 5, 10, 15, 30, 60];
+  for (var i = 0; i < m.length; i++) { o.push({ id: '' + m[i], label: 'nach ' + m[i] + ' Min.' }); }
+  return opts(o, '' + (sel === undefined ? 5 : sel));
+}
 function colOpts(sel) {
   var o = [];
   for (var n = 3; n <= 8; n++) { o.push({ id: '' + n, label: n + ' Spalten' }); }
@@ -1166,6 +1188,12 @@ $('sheet').addEventListener('change', function (e) {
   if (m && config.pages[+m[1]]) {
     config.pages[+m[1]].title = e.target.value || 'Seite';
     Backend.saveConfig(config); render();
+    $('fJson').value = JSON.stringify(config, null, 2);
+    return;
+  }
+  if (e.target.id === 'fNap') {
+    config.settings.sleepMinutes = parseInt(e.target.value, 10) || 0;
+    Backend.saveConfig(config); napKick();
     $('fJson').value = JSON.stringify(config, null, 2);
     return;
   }
@@ -1243,6 +1271,43 @@ $('showL').addEventListener('click', function () { showStep(-1); showUi(); }, fa
 $('showR').addEventListener('click', function () { showStep(1); showUi(); }, false);
 $('showM').addEventListener('click', showUi, false);
 $('showX').addEventListener('click', closeShow, false);
+
+/* ---------- Ruhemodus ----------
+   Eine Webseite kann weder die Helligkeit regeln noch Annaeherung erkennen. Darum: nach
+   settings.sleepMinutes ohne Beruehrung schwarzer Bildschirm mit gedimmter Uhr. Der erste
+   Tipp weckt nur auf und loest keine Kachel aus. Waehrend Bearbeiten, offenem Dialog
+   oder Diashow bleibt der Bildschirm an. */
+var napOn = false, napLast = new Date().getTime(), napClock = null;
+function napKick() { napLast = new Date().getTime(); }
+function napBusy() { return editMode || hasClass($('ov'), 'show') || hasClass($('show'), 'on'); }
+function napPaint() {
+  var d = new Date(), el = $('napT'), h = window.innerHeight || 768;
+  el.innerHTML = pad(d.getHours()) + ':' + pad(d.getMinutes()) +
+    '<span class="nd">' + DAYS[d.getDay()] + ', ' + d.getDate() + '. ' + MONTHS[d.getMonth()] + '</span>';
+  /* Uhr jede Minute etwas verschieben, damit sich nichts einbrennt */
+  el.style.top = Math.round(h * 0.2 + (d.getMinutes() % 6) * h * 0.08) + 'px';
+}
+function napStart() {
+  napOn = true; napPaint(); addClass($('nap'), 'on');
+  napClock = setInterval(napPaint, 20000);
+}
+function napStop() {
+  clearInterval(napClock); napClock = null;
+  rmClass($('nap'), 'on'); napOn = false; napKick(); updateLive();
+}
+setInterval(function () {
+  var min = config && config.settings ? parseInt(config.settings.sleepMinutes, 10) || 0 : 0;
+  if (napOn || !min) { return; }
+  if (napBusy()) { napKick(); return; }
+  if (new Date().getTime() - napLast >= min * 60000) { napStart(); }
+}, 5000);
+/* Jede Beruehrung zaehlt als Aktivitaet (capture, damit nichts sie verschluckt) */
+document.addEventListener('touchstart', napKick, true);
+document.addEventListener('mousedown', napKick, true);
+/* Aufwecken: preventDefault verhindert den nachgelagerten Klick auf die Kachel darunter */
+$('nap').addEventListener('touchstart', function (e) { e.preventDefault(); e.stopPropagation(); }, noPassive);
+$('nap').addEventListener('touchend', function (e) { e.preventDefault(); e.stopPropagation(); napStop(); }, noPassive);
+$('nap').addEventListener('click', function (e) { e.stopPropagation(); if (napOn) { napStop(); } }, false);
 
 Backend.loadConfig(function (c) {
   config = normConfig(c);

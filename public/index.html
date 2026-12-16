@@ -123,6 +123,7 @@ textarea.inp{height:auto;padding:10px 12px;font-family:Menlo,Courier,monospace;f
 </style>
 <!-- Echtes Backend vom Mac (Flask liefert backend.js). Fehlt die Datei, bleibt alles Simulation. -->
 <script src="backend.js"></script>
+<script src="prayer.js"></script>
 </head>
 <body>
 <div class="top cf">
@@ -214,7 +215,8 @@ var INTERVALS = [3, 5, 8, 15, 30, 60];
 var INFO_SOURCES = [
   { id: 'clock', label: 'Uhrzeit und Datum' },
   { id: 'cpu', label: 'CPU-Auslastung' },
-  { id: 'nowplaying', label: 'Aktueller Song' }
+  { id: 'nowplaying', label: 'Aktueller Song' },
+  { id: 'prayer', label: 'Gebetszeiten (Diyanet)' }
 ];
 
 /* ---------- Hilfsfunktionen (ES5) ---------- */
@@ -355,6 +357,10 @@ if (window.SD_BACKEND) {
   });
   window.SD_LIVE = true;
 }
+/* Gebetszeiten-Kachel (public/prayer.js) */
+if (window.SD_PRAYER) {
+  SD_PRAYER.init({ esc: esc, openSheet: openSheet, toast: toast, live: !!window.SD_LIVE, onChange: function () { drawPreview(); } });
+}
 
 /* ---------- Zustand ---------- */
 var config = null;
@@ -380,6 +386,7 @@ function tileInner(t) {
       '<div class="phcap"><span class="lbl">' + esc(t.label) + '</span></div>' + badge;
   }
   if (t.kind === 'info') {
+    if (t.source === 'prayer' && window.SD_PRAYER) { return SD_PRAYER.tileInner(t) + badge; }
     if (t.source === 'cpu') {
       return '<div class="in"><div class="cap">' + esc(t.label) + '</div><div class="big" data-live="cpu"></div>' +
         '<div class="meter"><i data-live="cpubar"></i></div>' + (window.SD_LIVE ? '' : '<div class="sub">simuliert</div>') + '</div>' + badge;
@@ -469,6 +476,7 @@ function updateLive() {
       el.innerHTML = '<span class="ico">' + svg(mac.playing ? 'music' : 'playpause') + '</span>';
     }
   });
+  if (window.SD_PRAYER) { SD_PRAYER.update(); }
 }
 setInterval(function () {
   if (window.SD_LIVE) { updateLive(); return; }
@@ -530,7 +538,8 @@ onTap($('grid'), function (target) {
   }
   if (t.kind === 'photos') { openShow(t); return; }
   if (t.kind === 'info') {
-    if (t.source === 'nowplaying') { Backend.run({ type: 'media', value: 'playpause' }, t.label + ': Play/Pause'); }
+    if (t.source === 'prayer' && window.SD_PRAYER) { SD_PRAYER.open(t); }
+    else if (t.source === 'nowplaying') { Backend.run({ type: 'media', value: 'playpause' }, t.label + ': Play/Pause'); }
     else { toast(t.label, 'Live-Kachel: zeigt nur Werte vom Mac an.', ''); }
     return;
   }
@@ -602,6 +611,7 @@ function drawEditor() {
       (testPhotos.length ? ' Gerade gewählt: ' + testPhotos.length + ' Bilder.' : '') + '</p>');
   } else if (d.kind === 'info') {
     h.push('<label class="lab" for="fSrc">Quelle</label><select class="inp" id="fSrc">' + opts(INFO_SOURCES, d.source) + '</select>');
+    if (d.source === 'prayer' && window.SD_PRAYER) { h.push(SD_PRAYER.editorHtml(d)); }
   }
 
   if (d.kind === 'button') {
@@ -638,11 +648,13 @@ function readForm() {
   if ((f = $('fSrc'))) { draft.source = f.value; }
   if ((f = $('fFolder'))) { draft.folder = f.value; }
   if ((f = $('fInt'))) { draft.interval = parseInt(f.value, 10); }
+  if (window.SD_PRAYER) { SD_PRAYER.readForm(draft); }
 }
 function cleanTile(d) {
   var t = { id: d.id, kind: d.kind, label: d.label || 'Ohne Namen', icon: d.icon, color: d.color };
   if (d.kind === 'button') { t.action = { type: d.action.type, value: d.action.value }; }
   if (d.kind === 'info') { t.source = d.source; t.icon = d.source === 'cpu' ? 'cpu' : (d.source === 'nowplaying' ? 'music' : 'clock'); }
+  if (d.kind === 'info' && d.source === 'prayer' && window.SD_PRAYER) { SD_PRAYER.clean(d, t); }
   if (d.kind === 'volume') { t.icon = 'volume'; }
   if (d.kind === 'photos') { t.icon = 'image'; t.folder = d.folder; t.interval = d.interval; }
   return t;
@@ -674,6 +686,7 @@ $('sheet').addEventListener('change', function (e) {
     if (editIndex < 0 && draft.label === 'Neuer Button' && draft.kind === 'photos') { draft.label = 'Fotos'; draft.color = '#2b2f3a'; }
     drawEditor();
   }
+  else if (id === 'fSrc') { drawEditor(); }
   else if (id === 'fType') {
     draft.action.type = e.target.value;
     var at = findType(draft.action.type);

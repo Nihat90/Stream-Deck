@@ -8,12 +8,14 @@ Dein altes iPad als Bedienfeld für den Mac. Der Mac ist der Server, das iPad ze
 StreamDeck/
 ├── start.command        Doppelklick startet alles
 ├── server.py            Python/Flask-Server (Aktionen, Live-Werte, Fotos)
-├── requirements.txt     flask, flask-sock
+├── prayer.py            Gebetszeiten von Diyanet (mit Tagescache)
+├── requirements.txt     flask, flask-sock, certifi
 ├── default_config.json  Beispielkacheln für den ersten Start
 ├── config.json          deine Kacheln (entsteht beim ersten Speichern, nicht im Repo)
 └── public/
     ├── index.html       Oberfläche fürs iPad (ES5, läuft auf iOS 12)
-    └── backend.js       Verbindung zum Mac (WebSocket, sonst Polling)
+    ├── backend.js       Verbindung zum Mac (WebSocket, sonst Polling)
+    └── prayer.js        Gebetszeiten-Kachel
 ```
 
 Fotos für die Diashow kommen in `~/Pictures/StreamDeck` (oder einen anderen Ordner, den du in der Fotokachel einträgst). JPG, PNG und HEIC gehen; der Mac verkleinert sie automatisch für das iPad.
@@ -61,6 +63,18 @@ Damit die Adresse gleich bleibt, im Router dem Mac eine feste IP zuweisen (bei d
 | AppleScript | `tell application "Finder" to make new Finder window` |
 
 Kacheln bearbeitest du direkt auf dem iPad über **Bearbeiten**; gespeichert wird in `config.json` auf dem Mac.
+
+## Gebetszeiten (Diyanet)
+
+Neue Kachel → Typ **Live-Info** → Quelle **Gebetszeiten (Diyanet)**. Dann Land, Stadt und Bezirk wählen oder auf **Standort vorschlagen** tippen (der Mac schätzt den Ort über seine Internetverbindung). Die Kachel zeigt die nächste Gebetszeit mit Countdown; antippen zeigt alle Zeiten des Tages (İmsak, Güneş, Öğle, İkindi, Akşam, Yatsı).
+
+Der Mac holt die Zeiten von der Diyanet-Webseite (namazvakitleri.diyanet.gov.tr), bei Problemen vom Spiegel ezanvakti.emushaf.net, und speichert sie für mehrere Wochen in `.cache/prayer/`. Ohne Internet läuft die Kachel mit diesem Vorrat weiter.
+
+Optional: Wer Zugangsdaten für die offizielle Diyanet-API hat (awqatsalah.diyanet.gov.tr), legt neben `server.py` eine Datei `diyanet_login.json` an. Sie wird dann zuerst genutzt und bleibt außerhalb des Repos:
+
+```json
+{ "email": "du@example.com", "password": "dein-passwort" }
+```
 
 ## Sicherheit
 

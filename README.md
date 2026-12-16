@@ -157,7 +157,7 @@ Gebetszeiten: Ab 60 Minuten vor der nächsten Zeit färbt sich die Kachel stufen
 
 ## Laufschrift: nächstes Galatasaray-Spiel
 
-Unten läuft eine Leiste mit dem nächsten Spiel (Datum, Uhrzeit in deutscher Zeit, Gegner, Wettbewerb). Der Mac holt den Spielplan ohne Anmeldung bei ESPN (Süper Lig, Pokal, Champions/Europa/Conference League) und speichert ihn in `.cache/football/` zwischen (alle 3 Stunden neu). Ein/aus und Laufrichtung: **Config**. Anderes Team: `settings.ticker.team` (ESPN-Team-ID) und `name` in der Konfiguration.
+Unten läuft eine Leiste mit dem nächsten Spiel (Datum, Uhrzeit in deutscher Zeit, Gegner, Wettbewerb). Der Mac holt den Spielplan ohne Anmeldung bei ESPN (Süper Lig, Pokal, Europapokal) und ergänzt ihn aus dem Kalender von fixtur.es (auch Süper Kupa und Pokalspiele ohne feste Uhrzeit). Er speichert ihn in `.cache/football/` zwischen (alle 3 Stunden neu). Kommt nichts, zeigt die Leiste den Grund; zum Prüfen am Mac http://localhost:8080/api/football?refresh=1 öffnen. Ein/aus und Laufrichtung: **Config**. Anderes Team: `settings.ticker.team` (ESPN-Team-ID) und `name` in der Konfiguration.
 
 ## Ramazan-Modus
 

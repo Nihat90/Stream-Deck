@@ -140,6 +140,16 @@ Einmalig: Auf der YouTube-Music-Seite auf dem iPad auf **„Im Player bei YouTub
 
 Solange der Server läuft, verhindert er außerdem, dass der Mac einschläft (`caffeinate`; der Bildschirm darf ausgehen). Bei zugeklapptem MacBook ohne externen Bildschirm schläft der Mac trotzdem, dann geht nichts. Wer lieber den normalen Browser steuert: **Konfiguration → YouTube Music abspielen in → Meinem Browser**.
 
+### YouTube Music auf dem Fernseher
+
+Ist am Mac gerade ein anderer Benutzer angemeldet, gibt macOS Programmen deines Benutzers keinen Ton aus. Dann hilft auch der Player nicht. Läuft der Fernseher per HDMI an der Soundbar, spielt YouTube Music besser direkt in der YouTube-App des Fernsehers. Das iPad steuert dann den Fernseher.
+
+1. Fernseher an, YouTube-App öffnen, dort **Einstellungen → Mit TV-Code verknüpfen**.
+2. Auf dem iPad **Config → YouTube Music abspielen auf → dem Fernseher**, den Code eingeben und auf **Koppeln** tippen.
+3. Fertig. Playlists, Suchergebnisse und die YouTube-Music-Kachel starten jetzt auf dem Fernseher, und Play/Pause/Weiter steuern ihn.
+
+Die Suche funktioniert ohne Mac-Browser. Deine eigenen Playlists liest der Mac aus YouTube Music am Mac (Player oder Browser). Deine Lieblingssongs („Mag ich“) und private Playlists lassen sich nicht direkt auf dem Fernseher starten, öffentliche Playlists, Alben und Songs schon. Der Fernseher muss an sein und die YouTube-App laufen.
+
 ## Soundbar (Bluetooth)
 
 Die Kachel **Soundbar** (Aktion „Tonausgang wechseln“, Wert `Soundbar|MacBook`) schaltet den Ton des Mac auf die Soundbar und beim nächsten Tipp zurück auf die MacBook-Lautsprecher. Ist die Soundbar gerade nicht verbunden, verbindet der Mac sie selbst per Bluetooth.

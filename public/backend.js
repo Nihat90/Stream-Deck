@@ -184,6 +184,12 @@
       ytmPlayer: function (cb) {
         xhr('GET', '/api/ytmusic/player', undefined, function (err, d) { cb(err || !d ? null : d); }, 15000);
       },
+      tvPair: function (code, cb) {
+        xhr('POST', '/api/tv/pair', { code: code }, function (err, d) {
+          cb(err || !d ? ytmErr(err) : (d.ok ? '' : (d.error || 'Fehler')), d && d.name);
+        }, 40000);
+      },
+      tvUnpair: function (cb) { xhr('POST', '/api/tv/unpair', {}, function () { cb(); }); },
       ytmLogin: function (cb) {
         xhr('POST', '/api/ytmusic/player/login', {}, function (err, d) {
           cb(err || !d ? ytmErr(err) : (d.ok ? '' : (d.error || 'Fehler')));

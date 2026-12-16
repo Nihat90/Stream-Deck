@@ -27,7 +27,8 @@ from audio_output import AudioOutput
 from photos_library import PhotosLibrary
 from spotify_api import SpotifyError, SpotifyWeb
 from player import Player
-from ytmusic import NoTab, YouTubeMusic
+from tv import TvError, TvYouTube
+from ytmusic import NoTab, YouTubeMusic, normalize_url, search_direct
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 PUBLIC = os.path.join(BASE, "public")
@@ -65,6 +66,12 @@ def osascript(script, timeout=5):
 
 
 player = Player(BASE, log)
+tv = TvYouTube(BASE, log)
+
+
+def ytm_target():
+    """Wo YouTube Music laeuft: "mac" (Browser/Player) oder "tv" (YouTube-App am Fernseher)."""
+    return (load_config().get("settings") or {}).get("ytmTarget", "mac")
 ytm = YouTubeMusic(osascript, log, player=player,
                    player_mode=lambda: (load_config().get("settings") or {}).get("ytmPlayer", "auto"))
 audio = AudioOutput()
@@ -185,12 +192,19 @@ def run_action(action):
             raise ValueError("Medien: playpause, next, previous oder shuffle")
         with lock:
             src = state.get("source")
-        if src == "ytmusic" and v != "shuffle":
+        if src == "tv" and v != "shuffle":
+            tv.control(v)  # YouTube auf dem Fernseher
+        elif src == "ytmusic" and v != "shuffle":
             ytm.control(v)  # YouTube Music im Browser ist gerade der Player
         else:
             osascript('tell application "Spotify" to ' + cmd)
     elif t == "spotify_play":
         ytm.pause_quietly()
+        if tv.paired() and tv.playing():
+            try:
+                tv.control("pause")
+            except Exception:  # noqa: BLE001
+                pass
         music_output()
         osascript('tell application "Spotify" to play track ' + as_str(spotify_uri(v)), timeout=15)
         with lock:
@@ -201,10 +215,15 @@ def run_action(action):
             osascript('if application "Spotify" is running then tell application "Spotify" to pause')
         except Exception:  # noqa: BLE001
             pass
-        music_output()
-        ytm.play(v)
-        with lock:
-            state["source"] = "ytmusic"
+        if ytm_target() == "tv":
+            tv.play(normalize_url(v))
+            with lock:
+                state["source"] = "tv"
+        else:
+            music_output()
+            ytm.play(v)
+            with lock:
+                state["source"] = "ytmusic"
     elif t == "audio_output":
         name = audio.set(v)
         with lock:
@@ -313,12 +332,14 @@ def poll_state():
         pass
     # YouTube Music zeigen, wenn Spotify nicht spielt und im Browser ein YouTube-Music-Tab offen ist.
     # Ist beides pausiert, bleibt der Player aktiv, der zuletzt gespielt hat.
-    yt = None if new.get("playing") else ytm.status()
     with lock:
         prev = state.get("source")
-    if yt and (yt["playing"] or prev == "ytmusic"):
+    on_tv = ytm_target() == "tv" and tv.paired()
+    yt = None if new.get("playing") else (tv.status() if on_tv else ytm.status())
+    src = "tv" if on_tv else "ytmusic"
+    if yt and (yt["playing"] or prev == src):
         new.update(yt)
-        new["source"] = "ytmusic"
+        new["source"] = src
     else:
         new["source"] = "spotify"
     try:
@@ -550,6 +571,8 @@ def ytm_call(fn):
         return jsonify(dict(ok=True, **fn()))
     except NoTab:
         return jsonify({"ok": False, "notab": True, "error": "Am Mac ist kein YouTube-Music-Tab offen."})
+    except TvError as e:
+        return jsonify({"ok": False, "error": str(e)})
     except subprocess.TimeoutExpired:
         log("YouTube Music: AppleScript-Zeitueberschreitung")
         return jsonify({"ok": False, "error": "Der Browser auf dem Mac antwortet nicht. Wartet dort eine Abfrage "
@@ -567,7 +590,8 @@ def ytmusic_player():
             logged = player.eval("String(!!(window.ytcfg&&ytcfg.get('LOGGED_IN')))", timeout=5) == "true"
         except Exception:  # noqa: BLE001
             logged = None
-    return jsonify({"ok": True, "player": ytm.use_player(), "chrome": player.available(),
+    return jsonify({"ok": True, "target": ytm_target(), "tvPaired": tv.paired(), "tvName": tv.screen_name(),
+                    "player": ytm.use_player(), "chrome": player.available(),
                     "running": player.running(), "loggedIn": logged})
 
 
@@ -577,6 +601,18 @@ def ytmusic_player_login():
         player.login_mode()
         return {}
     return ytm_call(go)
+
+
+@app.route("/api/tv/pair", methods=["POST"])
+def tv_pair():
+    code = (request.get_json(silent=True) or {}).get("code", "")
+    return ytm_call(lambda: {"name": tv.pair(code)})
+
+
+@app.route("/api/tv/unpair", methods=["POST"])
+def tv_unpair():
+    tv.unpair()
+    return jsonify({"ok": True})
 
 
 @app.route("/api/ytmusic/library")
@@ -591,11 +627,22 @@ def ytmusic_library():
 
 @app.route("/api/ytmusic/search")
 def ytmusic_search():
-    return ytm_call(lambda: {"results": ytm.search(request.args.get("q", ""))})
+    q = request.args.get("q", "")
+
+    def find():
+        if ytm_target() != "tv":
+            try:
+                return {"results": ytm.search(q)}
+            except NoTab:
+                pass
+        return {"results": search_direct(q)}  # ohne Browser, z. B. wenn am Mac ein anderer Benutzer aktiv ist
+    return ytm_call(find)
 
 
 @app.route("/api/ytmusic/queue")
 def ytmusic_queue():
+    if ytm_target() == "tv":
+        return jsonify({"ok": True, "items": [], "tv": True})
     return ytm_call(lambda: {"items": ytm.queue()})
 
 

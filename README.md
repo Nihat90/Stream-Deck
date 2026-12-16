@@ -147,6 +147,18 @@ Die HW-Q60T hat kein WLAN und kein AirPlay, deshalb läuft das über Bluetooth. 
 
 **Automatisch auf die Soundbar:** Startest du YouTube Music oder eine Spotify-Playlist vom iPad, schaltet der Mac den Ton selbst auf die Soundbar (und verbindet sie per Bluetooth, falls nötig). Abschalten unter **Konfiguration → Musik automatisch auf die Soundbar**. Auf der YouTube-Music-Seite zeigt der Knopf unter der Steuerung, wo der Ton gerade läuft; antippen wechselt zwischen Soundbar und MacBook.
 
+## Startseite: Foto in der Mitte
+
+Die Startseite zeigt das Fotoalbum groß in der Mitte, die übrigen Kacheln schweben links und rechts daneben (hochkant oben und unten). Umschalten zwischen „Foto groß in der Mitte“ und „Raster“ sowie das Schweben an/aus: **Config**.
+
+Beim ersten Öffnen nach dem Update baut das iPad eine ältere `config.json` einmalig um: Uhr- und CPU-Kachel fallen weg (die Uhrzeit steht jetzt in der Gebetszeiten-Kachel), Läuft gerade, Play/Pause, Zurück, Weiter, Lautstärke, Spotify, YouTube Music und Soundbar werden zu einer **Musik-Kachel**. Eigene Kacheln, Album, Gebetszeiten-Ort und Links bleiben. Die alte Datei sichert der Mac vorher als `config.vor-neuem-layout.json`; zurück geht es mit `cp config.vor-neuem-layout.json config.json` und Neustart (dann aber `"layoutVersion": 2` in settings ergänzen, sonst wird wieder umgebaut).
+
+Gebetszeiten: Ab 60 Minuten vor der nächsten Zeit färbt sich die Kachel stufenlos rot, in den letzten 15 Minuten pulsiert zusätzlich ein heller Rand.
+
+## Laufschrift: nächstes Galatasaray-Spiel
+
+Unten läuft eine Leiste mit dem nächsten Spiel (Datum, Uhrzeit in deutscher Zeit, Gegner, Wettbewerb). Der Mac holt den Spielplan ohne Anmeldung bei ESPN (Süper Lig, Pokal, Champions/Europa/Conference League) und speichert ihn in `.cache/football/` zwischen (alle 3 Stunden neu). Ein/aus und Laufrichtung: **Config**. Anderes Team: `settings.ticker.team` (ESPN-Team-ID) und `name` in der Konfiguration.
+
 ## Ruhemodus
 
 Nach einer Weile ohne Berührung wird das iPad schwarz und zeigt nur eine gedimmte Uhr. Ein Tipp holt die Kacheln zurück, ohne eine Kachel auszulösen. Die Zeit stellst du unter **Konfiguration → Ruhemodus** ein (Standard 5 Minuten, oder **Aus**). Beim Bearbeiten, in Dialogen und in der Diashow bleibt der Bildschirm an.

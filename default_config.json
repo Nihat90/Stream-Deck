@@ -2,95 +2,68 @@
   "version": 1,
   "settings": {
     "columns": 5,
-    "columnsPortrait": 4
+    "columnsPortrait": 4,
+    "sleepMinutes": 5,
+    "ytmPage": true,
+    "layoutVersion": 2,
+    "floating": true,
+    "ticker": {
+      "on": true,
+      "team": "432",
+      "name": "Galatasaray",
+      "dir": "ltr"
+    }
   },
   "pages": [
     {
       "id": "main",
       "title": "Start",
-      "kind": "tiles"
+      "kind": "tiles",
+      "layout": "stage"
     },
     {
       "id": "spotify",
       "title": "Spotify",
       "kind": "spotify"
+    },
+    {
+      "id": "ytmusic",
+      "title": "YouTube Music",
+      "kind": "ytmusic"
     }
   ],
   "tiles": [
     {
-      "id": "t1",
+      "id": "music",
+      "kind": "music",
+      "label": "Musik",
+      "icon": "music",
+      "color": "#1e2230",
+      "h": 2,
+      "output": "Soundbar|MacBook"
+    },
+    {
+      "id": "t16",
       "kind": "info",
-      "label": "Uhrzeit",
+      "label": "Gebetszeiten",
       "icon": "clock",
       "color": "#2b2f3a",
-      "source": "clock"
+      "source": "prayer",
+      "place": {
+        "country": "",
+        "state": "",
+        "city": "",
+        "name": ""
+      }
     },
     {
-      "id": "t2",
-      "kind": "info",
-      "label": "CPU",
-      "icon": "cpu",
-      "color": "#3a86ff",
-      "source": "cpu"
-    },
-    {
-      "id": "t3",
-      "kind": "info",
-      "label": "Läuft gerade",
-      "icon": "music",
-      "color": "#1db954",
-      "source": "nowplaying"
-    },
-    {
-      "id": "t4",
-      "kind": "volume",
-      "label": "Lautstärke",
-      "icon": "volume",
-      "color": "#ff6b35"
-    },
-    {
-      "id": "t5",
-      "kind": "button",
-      "label": "Play/Pause",
-      "icon": "playpause",
+      "id": "t14",
+      "kind": "photos",
+      "label": "Fotos",
+      "icon": "image",
       "color": "#2b2f3a",
-      "action": {
-        "type": "media",
-        "value": "playpause"
-      }
-    },
-    {
-      "id": "t6",
-      "kind": "button",
-      "label": "Zurück",
-      "icon": "prev",
-      "color": "#2b2f3a",
-      "action": {
-        "type": "media",
-        "value": "previous"
-      }
-    },
-    {
-      "id": "t7",
-      "kind": "button",
-      "label": "Weiter",
-      "icon": "next",
-      "color": "#2b2f3a",
-      "action": {
-        "type": "media",
-        "value": "next"
-      }
-    },
-    {
-      "id": "t8",
-      "kind": "button",
-      "label": "Spotify",
-      "icon": "app",
-      "color": "#1db954",
-      "action": {
-        "type": "open_app",
-        "value": "Spotify"
-      }
+      "source": "album",
+      "interval": 8
     },
     {
       "id": "t9",
@@ -101,17 +74,6 @@
       "action": {
         "type": "shortcut",
         "value": "cmd+shift+4"
-      }
-    },
-    {
-      "id": "t10",
-      "kind": "button",
-      "label": "YouTube Music",
-      "icon": "music",
-      "color": "#ef4444",
-      "action": {
-        "type": "ytmusic",
-        "value": ""
       }
     },
     {
@@ -145,26 +107,6 @@
       "action": {
         "type": "applescript",
         "value": "tell application \"Finder\" to make new Finder window"
-      }
-    },
-    {
-      "id": "t14",
-      "kind": "photos",
-      "label": "Fotos",
-      "icon": "image",
-      "color": "#2b2f3a",
-      "interval": 8,
-      "source": "album"
-    },
-    {
-      "id": "t15",
-      "kind": "button",
-      "label": "Soundbar",
-      "icon": "speaker",
-      "color": "#8338ec",
-      "action": {
-        "type": "audio_output",
-        "value": "Soundbar|MacBook"
       }
     }
   ]

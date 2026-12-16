@@ -1595,7 +1595,7 @@ function openConfig() {
     opts([{ id: 'on', label: 'Nächstes ' + tc.name + '-Spiel' }, { id: 'off', label: 'Aus' }], tc.on ? 'on' : 'off') + '</select></div>' +
     '<div class="half"><label class="lab" for="fTkDir">Laufrichtung</label><select class="inp" id="fTkDir">' +
     opts([{ id: 'ltr', label: 'Von links nach rechts' }, { id: 'rtl', label: 'Von rechts nach links' }], tc.dir) + '</select></div></div>');
-  h.push('<p class="hint">Spielplan von ESPN über den Mac (Liga, Pokal, Europapokal), alle paar Stunden aktualisiert. Anderes Team: in der Konfiguration settings.ticker.team (ESPN-Team-ID) und name ändern.</p>');
+  h.push('<p class="hint">Spielplan über den Mac von ESPN und fixtur.es (Liga, Pokal, Süper Kupa, Europapokal), alle paar Stunden aktualisiert. Findet er nichts, steht der Grund in der Leiste. Anderes Team: in der Konfiguration settings.ticker.team (ESPN-Team-ID) und name ändern.</p>');
   h.push('<label class="lab" for="fRz">Ramazan-Modus</label><select class="inp" id="fRz">' +
     opts([{ id: 'auto', label: 'Automatisch im Ramazan' }, { id: 'on', label: 'Jetzt an (zum Testen)' }, { id: 'off', label: 'Aus' }], config.settings.ramadan || 'auto') + '</select>');
   h.push('<p class="hint">Nachthimmel, goldene Kacheln und eine Leiste mit Countdown bis İftar und Sahur. Die Zeiten kommen aus der Gebetszeiten-Kachel; „Automatisch“ erkennt den Monat am Hicri-Datum von Diyanet.</p>');
@@ -1758,7 +1758,7 @@ $('showX').addEventListener('click', closeShow, false);
    settings.ticker = {on, team (ESPN-Team-ID, 432 = Galatasaray), name, dir: 'ltr' | 'rtl'}.
    Daten vom Mac (GET /api/football), der sie alle paar Stunden bei ESPN holt. */
 var TICKER_DEFAULT = { on: true, team: '432', name: 'Galatasaray', dir: 'ltr' };
-var ticker = { games: null, at: 0, loading: false, text: '', w: 0, dir: '' };
+var ticker = { games: null, at: 0, loading: false, text: '', w: 0, dir: '', err: '' };
 function tickerCfg() {
   var t = (config && config.settings && config.settings.ticker) || {}, out = {}, k;
   for (k in TICKER_DEFAULT) { if (TICKER_DEFAULT.hasOwnProperty(k)) { out[k] = t[k] === undefined ? TICKER_DEFAULT[k] : t[k]; } }
@@ -1770,7 +1770,7 @@ function gameLine(g, now) {
   var d = new Date(g.at), day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   var dd = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - day0) / 86400000);
   var when = dd === 0 ? 'HEUTE' : (dd === 1 ? 'Morgen' : WDAYS[d.getDay()] + ', ' + d.getDate() + '.' + (d.getMonth() + 1) + '.');
-  when += ' um ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ' Uhr';
+  when += g.timeOpen ? ' (Uhrzeit offen)' : ' um ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ' Uhr';
   var live = g.at <= now.getTime();
   return { when: live ? 'LÄUFT GERADE' : when, match: esc(g.home) + ' – ' + esc(g.away),
     extra: [g.league, g.homeGame ? 'Heimspiel' + (g.venue ? ' (' + g.venue + ')' : '') : 'Auswärts' + (g.venue ? ' (' + g.venue + ')' : ''),
@@ -1779,7 +1779,9 @@ function gameLine(g, now) {
 function tickerText() {
   var c = tickerCfg(), now = new Date(), parts = [], i, l, g;
   if (!ticker.games) { return esc(c.name) + ': Spielplan wird geladen …'; }
-  if (!ticker.games.length) { return 'Kein kommendes ' + esc(c.name) + '-Spiel gefunden'; }
+  if (!ticker.games.length) {
+    return '⚽ Keine ' + esc(c.name) + '-Spiele gefunden' + (ticker.err ? ' · ' + esc(ticker.err) : '') + ' · neuer Versuch in 5 Min.';
+  }
   for (i = 0; i < ticker.games.length && i < 3; i++) {
     g = ticker.games[i]; l = gameLine(g, now);
     var ex = [], k;
@@ -1807,8 +1809,11 @@ function tickerLoad() {
     ticker.loading = false; ticker.at = new Date().getTime();
     var d = null;
     try { d = JSON.parse(r.responseText); } catch (e) { d = null; }
-    if (d && d.games) { ticker.games = d.games; }
-    else if (!ticker.games) { ticker.games = []; }
+    /* Grund merken, damit die Leiste sagt, warum nichts kommt */
+    ticker.err = r.status === 404 ? 'Server auf dem Mac neu starten (start.command)' :
+      (!r.status ? 'Mac nicht erreichbar' : ((d && d.error) || (r.status >= 300 ? 'Fehler ' + r.status : '')));
+    if (d && d.games && d.games.length) { ticker.games = d.games; }
+    else if (!ticker.games || !ticker.games.length || r.status === 200) { ticker.games = (d && d.games) || []; }
     tickerPaint();
   };
   r.send(null);
@@ -1830,7 +1835,8 @@ function tickerPaint() {
 }
 setInterval(function () {
   if (!config) { return; }
-  if (window.SD_LIVE && new Date().getTime() - ticker.at > 30 * 60000) { tickerLoad(); }
+  var every = ticker.games && ticker.games.length ? 30 : 5;
+  if (window.SD_LIVE && new Date().getTime() - ticker.at > every * 60000) { tickerLoad(); }
   tickerPaint();
 }, 60000);
 

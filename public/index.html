@@ -108,7 +108,13 @@ textarea.inp{height:auto;padding:10px 12px;font-family:Menlo,Courier,monospace;f
 .toast span{font-size:13px;color:#9aa0ad}
 @media (max-width:600px){.toast{left:3%;margin-left:0}}
 /* Fotoalbum */
-.ph{position:absolute;top:0;left:0;right:0;bottom:0;background:#111 center/cover no-repeat;-webkit-transition:opacity .4s;transition:opacity .4s}
+.ph{position:absolute;top:0;left:0;right:0;bottom:0;overflow:hidden;background:#111;-webkit-transition:opacity .4s;transition:opacity .4s}
+/* Ganzes Bild zeigen (contain); dahinter dasselbe Bild unscharf und abgedunkelt statt schwarzer Raender.
+   Der Unschaerfe-Hintergrund ist statisch und wird nur beim Bildwechsel neu gezeichnet. */
+.phb,.phf{position:absolute;background-position:center center;background-repeat:no-repeat}
+.phb{top:-24px;left:-24px;right:-24px;bottom:-24px;-webkit-background-size:cover;background-size:cover;
+ -webkit-filter:blur(16px) brightness(.5);filter:blur(16px) brightness(.5)}
+.phf{top:0;left:0;right:0;bottom:0;-webkit-background-size:contain;background-size:contain}
 .phcap{position:absolute;left:0;right:0;bottom:0;padding:1.6em .5em .5em;background:-webkit-linear-gradient(top,rgba(0,0,0,0),rgba(0,0,0,.65));background:linear-gradient(to bottom,rgba(0,0,0,0),rgba(0,0,0,.65));color:#fff;text-align:center}
 .show{position:fixed;top:0;left:0;right:0;bottom:0;background:#000;z-index:70;display:none}
 /* Ruhemodus: schwarz mit gedimmter Uhr, liegt ueber allem */
@@ -118,7 +124,7 @@ textarea.inp{height:auto;padding:10px 12px;font-family:Menlo,Courier,monospace;f
  -webkit-transition:top 1s;transition:top 1s}
 .nap .nd{display:block;font-size:20px;font-weight:400;letter-spacing:0;margin-top:14px;color:#2c2f36}
 .show.on{display:block}
-.show .img{position:absolute;top:0;left:0;right:0;bottom:0;background:center/contain no-repeat;-webkit-transition:opacity .5s;transition:opacity .5s}
+.show .img{position:absolute;top:0;left:0;right:0;bottom:0;background-position:center center;background-repeat:no-repeat;-webkit-background-size:contain;background-size:contain;-webkit-transition:opacity .5s;transition:opacity .5s}
 .show .zl,.show .zr{position:absolute;top:0;bottom:0;width:30%;cursor:pointer}
 .show .zl{left:0}.show .zr{right:0}
 .show .zm{position:absolute;top:0;bottom:0;left:30%;right:30%;cursor:pointer}
@@ -710,7 +716,7 @@ function tileInner(t, sz) {
       '</div></div>' + badge;
   }
   if (t.kind === 'photos') {
-    return '<div class="ph" data-live="photo" data-tid="' + esc(t.id) + '" data-int="' + (parseInt(t.interval, 10) || 8) + '"></div>' +
+    return '<div class="ph" data-live="photo" data-tid="' + esc(t.id) + '" data-int="' + (parseInt(t.interval, 10) || 8) + '"><div class="phb"></div><div class="phf"></div></div>' +
       '<div class="phcap"><span class="lbl">' + esc(t.label) + '</span></div>' + badge;
   }
   if (t.kind === 'info') {
@@ -1109,6 +1115,11 @@ function setLive(key, fn) {
   var els = document.querySelectorAll('[data-live="' + key + '"]');
   for (var i = 0; i < els.length; i++) { fn(els[i]); }
 }
+/* Fotokachel: Bild vorn eingepasst, dahinter unscharf */
+function setPh(el, url) {
+  var v = 'url("' + url + '")', kids = el.childNodes;
+  for (var i = 0; i < kids.length; i++) { if (kids[i].nodeType === 1) { kids[i].style.backgroundImage = v; } }
+}
 function updateLive() {
   if (napOn) { return; } /* Ruhemodus: nichts neu zeichnen, spart Rechenzeit */
   var d = new Date(), s = curSong();
@@ -1128,10 +1139,10 @@ function updateLive() {
       if (!list || !list.length) { return; }
       var n = Math.floor(d.getTime() / 1000 / (parseInt(el.getAttribute('data-int'), 10) || 8)) % list.length;
       var cur = el.getAttribute('data-n');
-      if (cur === null) { el.setAttribute('data-n', n); el.style.backgroundImage = 'url("' + list[n] + '")'; return; }
+      if (cur === null) { el.setAttribute('data-n', n); setPh(el, list[n]); return; }
       if (+cur !== n) {
         el.setAttribute('data-n', n); el.style.opacity = '0';
-        setTimeout(function () { el.style.backgroundImage = 'url("' + list[n] + '")'; el.style.opacity = '1'; }, 400);
+        setTimeout(function () { setPh(el, list[n]); el.style.opacity = '1'; }, 400);
       }
     });
   });

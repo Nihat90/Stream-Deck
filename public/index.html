@@ -1639,7 +1639,9 @@ function openConfig() {
   h.push('<label class="lab" for="fRz">Ramazan-Modus</label><select class="inp" id="fRz">' +
     opts([{ id: 'auto', label: 'Automatisch im Ramazan' }, { id: 'on', label: 'Jetzt an (zum Testen)' }, { id: 'off', label: 'Aus' }], config.settings.ramadan || 'auto') + '</select>');
   h.push('<p class="hint">Nachthimmel, goldene Kacheln und eine Leiste mit Countdown bis İftar und Sahur. Die Zeiten kommen aus der Gebetszeiten-Kachel; „Automatisch“ erkennt den Monat am Hicri-Datum von Diyanet.</p>');
-  h.push('<label class="lab" for="fNap">Ruhemodus</label><select class="inp" id="fNap">' + napOpts(config.settings.sleepMinutes) + '</select>');
+  h.push('<div class="cf"><div class="half"><label class="lab" for="fNap">Ruhemodus</label><select class="inp" id="fNap">' + napOpts(config.settings.sleepMinutes) + '</select></div>' +
+    '<div class="half"><label class="lab" for="fWake">Vor Gebetszeit aufwecken</label><select class="inp" id="fWake">' + wakeOpts(config.settings.wakeBefore) + '</select></div></div>');
+  h.push('<p class="hint">Vor der nächsten Gebetszeit (ohne Güneş) geht der Bildschirm von selbst an und bleibt bis 10 Minuten danach an. Dafür am iPad unter Einstellungen &gt; Anzeige &amp; Helligkeit &gt; Automatische Sperre „Nie“ wählen.</p>');
   h.push('<p class="hint">Nach dieser Zeit ohne Berührung wird der Bildschirm schwarz und zeigt nur die Uhr. Ein Tipp holt die Kacheln zurück, ohne etwas auszulösen.</p>');
   h.push('<span class="lab">Seiten</span>' + pagesEditor());
   var tgt = config.settings.ytmTarget || 'mac';
@@ -1685,6 +1687,11 @@ function tvStatus() {
     ytm.pinfo = d || {};
     if ($('tvStat')) { $('tvStat').textContent = d && d.tvPaired ? 'Gekoppelt mit: ' + (d.tvName || 'Fernseher') : 'Noch kein Fernseher gekoppelt.'; }
   });
+}
+function wakeOpts(sel) {
+  var o = [{ id: '0', label: 'Aus' }], m = [15, 30, 45, 60, 90];
+  for (var i = 0; i < m.length; i++) { o.push({ id: '' + m[i], label: m[i] + ' Min. vorher' }); }
+  return opts(o, '' + (sel === undefined ? 45 : sel));
 }
 function napOpts(sel) {
   var o = [{ id: '0', label: 'Aus' }], m = [1, 2, 5, 10, 15, 30, 60];
@@ -1735,6 +1742,12 @@ $('sheet').addEventListener('change', function (e) {
     if (e.target.id === 'fLay') { firstTilesPageObj().layout = e.target.value === 'stage' ? 'stage' : 'grid'; }
     else { config.settings.floating = e.target.value !== 'off'; }
     Backend.saveConfig(config); render();
+    $('fJson').value = JSON.stringify(config, null, 2);
+    return;
+  }
+  if (e.target.id === 'fWake') {
+    config.settings.wakeBefore = parseInt(e.target.value, 10) || 0;
+    Backend.saveConfig(config);
     $('fJson').value = JSON.stringify(config, null, 2);
     return;
   }
@@ -1995,8 +2008,18 @@ function napStop() {
   clearInterval(napClock); napClock = null;
   rmClass($('nap'), 'on'); rmClass(document.body, 'napping'); napOn = false; napKick(); updateLive(); tickerPaint();
 }
+/* Vor der Gebetszeit wach bleiben: ab settings.wakeBefore Minuten vorher (Standard 45, 0 = aus)
+   den Ruhemodus verlassen bzw. nicht starten, bis 10 Minuten nach der Gebetszeit. */
+function prayerAwake() {
+  var wb = config && config.settings.wakeBefore !== undefined ? parseInt(config.settings.wakeBefore, 10) || 0 : 45;
+  var t = prayerTile();
+  if (!wb || !t || !window.SD_PRAYER || !SD_PRAYER.timing) { return false; }
+  var x = SD_PRAYER.timing(t);
+  return !!x && (x.left <= wb || (x.since !== null && x.since < 10));
+}
 setInterval(function () {
   var min = config && config.settings ? parseInt(config.settings.sleepMinutes, 10) || 0 : 0;
+  if (prayerAwake()) { if (napOn) { napStop(); } napKick(); return; }
   if (napOn || !min) { return; }
   if (napBusy()) { napKick(); return; }
   if (new Date().getTime() - napLast >= min * 60000) { napStart(); }

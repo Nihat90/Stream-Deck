@@ -187,6 +187,8 @@ Nach einer Weile ohne Berührung wird das iPad schwarz und zeigt nur eine gedimm
 
 Ehrlich gesagt: Das iPad Air hat ein LCD, dessen Hintergrundbeleuchtung auch bei schwarzem Bild leuchtet. Der Ruhemodus spart deshalb nur etwas Strom (keine Animationen, weniger Rechenarbeit). Eine Webseite kann die Helligkeit nicht senken und keine Annäherung erkennen. Am meisten sparst du, wenn das iPad am Ladekabel bleibt, mit niedriger Helligkeit (Kontrollzentrum), oder mit **Einstellungen → Anzeige & Helligkeit → Automatische Sperre** und Aufwecken per Home-Taste.
 
+Vor jeder Gebetszeit (außer Güneş) geht der Bildschirm von selbst an, standardmäßig 45 Minuten vorher, und bleibt bis 10 Minuten danach an. Einstellbar unter **Config → Vor Gebetszeit aufwecken** (Aus, 15–90 Min.). Das klappt nur, solange iOS das iPad nicht sperrt: Einstellungen > Anzeige & Helligkeit > Automatische Sperre auf „Nie“ und das iPad am Strom lassen.
+
 ## Gebetszeiten (Diyanet)
 
 Neue Kachel → Typ **Live-Info** → Quelle **Gebetszeiten (Diyanet)**. Dann Land, Stadt und Bezirk wählen oder auf **Standort vorschlagen** tippen (der Mac schätzt den Ort über seine Internetverbindung). Die Kachel zeigt die nächste Gebetszeit mit Countdown; antippen zeigt alle Zeiten des Tages (İmsak, Güneş, Öğle, İkindi, Akşam, Yatsı).

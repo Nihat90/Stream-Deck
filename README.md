@@ -37,7 +37,7 @@ Unter **Systemeinstellungen → Datenschutz & Sicherheit**:
 | Bereich | Was eintragen | Wofür |
 |---|---|---|
 | **Bedienungshilfen** | Terminal (bzw. die App, aus der du startest) | Tastenkürzel senden |
-| **Automation** | Terminal → System Events, Spotify, Finder, **Fotos** | AppleScript-Steuerung; macOS fragt beim ersten Button-Druck selbst nach, dann **OK** klicken. „Fotos“ wird beim ersten Öffnen der Albumauswahl abgefragt |
+| **Automation** | Terminal → System Events, Spotify, Finder, **Fotos**, dein Browser (Chrome oder Safari, für YouTube Music) | AppleScript-Steuerung; macOS fragt beim ersten Button-Druck selbst nach, dann **OK** klicken. „Fotos“ wird beim ersten Öffnen der Albumauswahl abgefragt |
 | **Dateien und Ordner** | Terminal → Bilder | Fotos aus einem Ordner lesen (Abfrage erscheint beim ersten Diashow-Aufruf) |
 
 Klappt ein Tastenkürzel nicht: Terminal in **Bedienungshilfen** einmal aus- und wieder einschalten und den Server neu starten.
@@ -105,14 +105,49 @@ Einzelne Playlists, Alben oder Songs kannst du auch auf normale Kacheln legen: A
 | App öffnen | `Spotify` |
 | URL öffnen | `https://www.youtube.com` |
 | Lautstärke | `up`, `down`, `mute` oder eine Zahl `0`–`100` |
-| Medien (Spotify) | `playpause`, `next`, `previous`, `shuffle` |
+| Medien | `playpause`, `next`, `previous`, `shuffle` (steuert Spotify oder YouTube Music, je nachdem was gerade läuft) |
 | Spotify abspielen | `https://open.spotify.com/playlist/…` oder `spotify:album:…` |
+| YouTube Music abspielen | `https://music.youtube.com/playlist?list=…`, ein Song- oder Mix-Link, oder leer für deine Lieblingssongs |
+| Tonausgang wechseln | `Soundbar` oder `Soundbar\|MacBook` (jeder Tipp wechselt) |
 | Terminal-Befehl | `say "Hallo"` |
 | AppleScript | `tell application "Finder" to make new Finder window` |
 
 Kacheln bearbeitest du direkt auf dem iPad über **Bearbeiten**; gespeichert wird in `config.json` auf dem Mac.
 
 Jede Kachel kann unter **Größe** auf Normal (1x1), Breit (2x1), Hoch (1x2) oder Groß (2x2) gestellt werden; in der `config.json` steht das als `"w": 2` und `"h": 2`. Die Kacheln werden der Reihe nach in das erste freie Feld gelegt, in das sie passen, so bleiben keine Lücken.
+
+## YouTube Music
+
+Die Kachel **YouTube Music** (Aktion „YouTube Music abspielen“) öffnet YouTube Music im Browser des Mac und startet die Musik direkt. Ist schon ein YouTube-Music-Tab offen, wird er wiederverwendet. Als Wert passt ein Link aus YouTube Music (**Teilen → Link kopieren**) zu einer Playlist, einem Album, Mix oder Song. Leer gelassen spielt sie deine Lieblingssongs („Mag ich“). Spotify wird dabei angehalten.
+
+Danach steuern die normalen Kacheln **Play/Pause**, **Weiter** und **Zurück** YouTube Music, und **Läuft gerade** zeigt Titel und Interpret. Sobald Spotify wieder spielt, gehen sie an Spotify.
+
+Einmalig einrichten (im Browser, in dem du bei YouTube Music angemeldet bist):
+
+- **Chrome:** Menü **Darstellung → Entwickler → JavaScript von Apple Events erlauben**.
+- **Safari:** **Safari → Einstellungen → Erweitert → „Funktionen für Webentwickler anzeigen“**, dann Menü **Entwickler → JavaScript von Apple Events erlauben**. Außerdem auf music.youtube.com: **Safari → Einstellungen für music.youtube.com → Automatische Wiedergabe → Alle automatische Wiedergabe erlauben**.
+- Beim ersten Tipp fragt macOS, ob Terminal den Browser steuern darf: **OK**.
+
+Ohne die JavaScript-Erlaubnis öffnet die Kachel trotzdem die Musik, und Play/Pause/Weiter laufen dann über die Medientasten des Mac. Nur „Läuft gerade“ bleibt dann leer.
+
+## Soundbar (Bluetooth)
+
+Die Kachel **Soundbar** (Aktion „Tonausgang wechseln“, Wert `Soundbar|MacBook`) schaltet den Ton des Mac auf die Soundbar und beim nächsten Tipp zurück auf die MacBook-Lautsprecher. Ist die Soundbar gerade nicht verbunden, verbindet der Mac sie selbst per Bluetooth.
+
+Einmalig einrichten:
+
+1. Homebrew installieren, falls noch nicht vorhanden (Anleitung auf https://brew.sh), dann im Terminal:
+   `brew install switchaudio-osx blueutil`
+2. Soundbar koppeln (Samsung HW-Q60T): mit **Source** auf **BT** stellen, **Source** etwa 5 Sekunden halten, bis „BT PAIRING“ erscheint, dann am Mac unter **Systemeinstellungen → Bluetooth** die Soundbar verbinden.
+3. Server neu starten. Heißt die Soundbar im Bluetooth-Menü anders (z. B. „[AV] Samsung Soundbar Q60T“), reicht ein Teil des Namens als Wert, z. B. `Samsung|MacBook`.
+
+Die HW-Q60T hat kein WLAN und kein AirPlay, deshalb läuft das über Bluetooth. Läuft der Fernseher per HDMI an der Soundbar, wechselt sie beim Verbinden auf BT; zurück zum Fernseher geht es mit **Source** an der Soundbar.
+
+## Ruhemodus
+
+Nach einer Weile ohne Berührung wird das iPad schwarz und zeigt nur eine gedimmte Uhr. Ein Tipp holt die Kacheln zurück, ohne eine Kachel auszulösen. Die Zeit stellst du unter **Konfiguration → Ruhemodus** ein (Standard 5 Minuten, oder **Aus**). Beim Bearbeiten, in Dialogen und in der Diashow bleibt der Bildschirm an.
+
+Ehrlich gesagt: Das iPad Air hat ein LCD, dessen Hintergrundbeleuchtung auch bei schwarzem Bild leuchtet. Der Ruhemodus spart deshalb nur etwas Strom (keine Animationen, weniger Rechenarbeit). Eine Webseite kann die Helligkeit nicht senken und keine Annäherung erkennen. Am meisten sparst du, wenn das iPad am Ladekabel bleibt, mit niedriger Helligkeit (Kontrollzentrum), oder mit **Einstellungen → Anzeige & Helligkeit → Automatische Sperre** und Aufwecken per Home-Taste.
 
 ## Gebetszeiten (Diyanet)
 
@@ -135,4 +170,6 @@ Jedes Gerät in deinem WLAN, das die Adresse kennt, kann Buttons auslösen, auch
 - **iPad zeigt nichts:** Mac-IP prüfen, beide im selben WLAN? Firewall unter Systemeinstellungen → Netzwerk → Firewall: Python erlauben.
 - **Port belegt:** `STREAMDECK_PORT=8090 ./start.command`
 - **Albumauswahl meldet „Keine Erlaubnis für die Fotos-App“:** Systemeinstellungen → Datenschutz & Sicherheit → Automation → Terminal → **Fotos** einschalten, dann den Server neu starten. Steht der Eintrag dort nicht, im Terminal einmal `osascript -e 'tell application "Photos" to get name of albums'` ausführen, dann fragt macOS nach.
-- **Song wird nicht angezeigt:** Spotify muss die Desktop-App sein, und Automation für Spotify muss erlaubt sein.
+- **Song wird nicht angezeigt:** Spotify muss die Desktop-App sein, und Automation für Spotify muss erlaubt sein. Bei YouTube Music: JavaScript von Apple Events im Browser erlauben (siehe oben).
+- **YouTube Music öffnet, spielt aber nicht:** In Safari die automatische Wiedergabe für music.youtube.com erlauben (siehe oben) oder Chrome als Standardbrowser nutzen.
+- **Soundbar-Kachel meldet „SwitchAudioSource fehlt“:** `brew install switchaudio-osx blueutil` ausführen und den Server neu starten.

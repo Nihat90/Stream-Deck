@@ -1,6 +1,6 @@
 /* iPad Stream Deck: Anbindung an den Mac-Server (ES5, laeuft auf iOS 12 Safari).
    index.html ruft window.SD_BACKEND(api) auf und bekommt ein Objekt mit
-   loadConfig, saveConfig, listPhotos, run zurueck.
+   loadConfig, saveConfig, listPhotos, listAlbums, run zurueck.
    Echtzeit ueber WebSocket, bei Problemen automatisch Polling per XHR. */
 (function () {
   'use strict';
@@ -100,22 +100,33 @@
         });
       },
       listPhotos: function (tile, cb) {
+        /* Quelle: Album der Fotos-App (tile.source === 'album') oder Ordner auf dem Mac */
+        var album = tile && tile.source === 'album' && tile.albumId;
         var folder = (tile && tile.folder) || '~/Pictures/StreamDeck';
-        var c = photoCache[folder], now = new Date().getTime();
-        if (c && c.list) { cb(c.list); }
-        if (!c || (!c.loading && now - c.at > 60000)) {
-          c = photoCache[folder] = c || { list: null, at: 0, loading: false };
+        var key = album ? 'a:' + album : 'f:' + folder;
+        var c = photoCache[key], now = new Date().getTime();
+        if (c && c.list) { cb(c.list, c.info); }
+        /* Waehrend die Fotos-App exportiert, oefter nachfragen, sonst jede Minute */
+        if (!c || (!c.loading && now - c.at > (c.info && c.info.syncing ? 4000 : 60000))) {
+          c = photoCache[key] = c || { list: null, info: {}, at: 0, loading: false };
           c.loading = true;
           var w = Math.min(2048, Math.round(Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1)));
-          xhr('GET', '/api/photos?folder=' + encodeURIComponent(folder) + '&w=' + w, undefined, function (err, d) {
+          var q = album ? 'album=' + encodeURIComponent(album) : 'folder=' + encodeURIComponent(folder);
+          xhr('GET', '/api/photos?' + q + '&w=' + w, undefined, function (err, d) {
             c.loading = false; c.at = new Date().getTime();
             if (!err && d && d.photos) {
               var first = !c.list;
-              c.list = d.photos;
-              if (first) { cb(c.list); }
-            } else if (!c.list) { c.list = []; cb(c.list); }
+              c.list = d.photos; c.info = d;
+              if (first) { cb(c.list, c.info); }
+            } else if (!c.list) { c.list = []; c.info = { error: 'Mac nicht erreichbar' }; cb(c.list, c.info); }
           });
         }
+      },
+      listAlbums: function (cb) {
+        xhr('GET', '/api/albums', undefined, function (err, d) {
+          if (err || !d) { cb([], 'Mac nicht erreichbar'); return; }
+          cb(d.albums || [], d.ok ? '' : (d.error || 'Fehler beim Lesen der Alben'));
+        });
       },
       run: function (action, label) {
         if (!action || !action.type) { return; }

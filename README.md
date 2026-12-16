@@ -8,6 +8,7 @@ Dein altes iPad als Bedienfeld für den Mac. Der Mac ist der Server, das iPad ze
 StreamDeck/
 ├── start.command        Doppelklick startet alles
 ├── server.py            Python/Flask-Server (Aktionen, Live-Werte, Fotos)
+├── photos_library.py    Bilder aus der Fotos-App (Export per AppleScript)
 ├── requirements.txt     flask, flask-sock
 ├── default_config.json  Beispielkacheln für den ersten Start
 ├── config.json          deine Kacheln (entsteht beim ersten Speichern, nicht im Repo)
@@ -15,8 +16,6 @@ StreamDeck/
     ├── index.html       Oberfläche fürs iPad (ES5, läuft auf iOS 12)
     └── backend.js       Verbindung zum Mac (WebSocket, sonst Polling)
 ```
-
-Fotos für die Diashow kommen in `~/Pictures/StreamDeck` (oder einen anderen Ordner, den du in der Fotokachel einträgst). JPG, PNG und HEIC gehen; der Mac verkleinert sie automatisch für das iPad.
 
 ## 1. Auf dem Mac starten
 
@@ -34,8 +33,8 @@ Unter **Systemeinstellungen → Datenschutz & Sicherheit**:
 | Bereich | Was eintragen | Wofür |
 |---|---|---|
 | **Bedienungshilfen** | Terminal (bzw. die App, aus der du startest) | Tastenkürzel senden |
-| **Automation** | Terminal → System Events, Spotify, Finder | AppleScript-Steuerung; macOS fragt beim ersten Button-Druck selbst nach, dann **OK** klicken |
-| **Dateien und Ordner** | Terminal → Bilder | Fotos lesen (Abfrage erscheint beim ersten Diashow-Aufruf) |
+| **Automation** | Terminal → System Events, Spotify, Finder, **Fotos** | AppleScript-Steuerung; macOS fragt beim ersten Button-Druck selbst nach, dann **OK** klicken. „Fotos“ wird beim ersten Öffnen der Albumauswahl abgefragt |
+| **Dateien und Ordner** | Terminal → Bilder | Fotos aus einem Ordner lesen (Abfrage erscheint beim ersten Diashow-Aufruf) |
 
 Klappt ein Tastenkürzel nicht: Terminal in **Bedienungshilfen** einmal aus- und wieder einschalten und den Server neu starten.
 
@@ -47,6 +46,19 @@ Klappt ein Tastenkürzel nicht: Terminal in **Bedienungshilfen** einmal aus- und
 4. Tipp: Auf dem iPad unter **Einstellungen → Anzeige & Helligkeit → Automatische Sperre → Nie**, damit es wach bleibt.
 
 Damit die Adresse gleich bleibt, im Router dem Mac eine feste IP zuweisen (bei der FRITZ!Box: Heimnetz → Netzwerk → Gerät → „Immer dieselbe IPv4-Adresse zuweisen“).
+
+## Fotoalbum
+
+Die Fotokachel zeigt eine Diashow. Im Bearbeiten-Dialog wählst du unter **Bilder aus**:
+
+- **Fotos-App (Album):** ein Album aus deiner Fotos-Mediathek, auch Alben in Ordnern. Tipp: Lege in der Fotos-App ein eigenes Album „Stream Deck“ an und ziehe die gewünschten Bilder hinein.
+- **Ordner auf dem Mac:** z. B. `~/Pictures/StreamDeck`. JPG, PNG und HEIC gehen.
+
+So funktioniert das Album: Der Mac exportiert die Bilder per AppleScript aus der Fotos-App in den Zwischenordner `.cache/library/` im Projekt und verkleinert sie für das iPad. Beim ersten Mal dauert das je nach Albumgröße ein paar Minuten; die Bilder erscheinen nach und nach. Danach gleicht der Mac das Album höchstens alle 15 Minuten ab (neue Bilder kommen dazu, entfernte verschwinden). Videos werden ausgelassen, pro Album werden höchstens die letzten 300 Bilder geholt.
+
+- Die Fotos-App startet dafür im Hintergrund, das ist normal.
+- **iCloud-Fotos:** Ist „Mac-Speicher optimieren“ eingeschaltet, liegen viele Bilder nur als Vorschau auf dem Mac. Die Fotos-App lädt sie beim Export selbst aus iCloud; das braucht Internet und dauert länger. Klappt es nicht, wird das Bild übersprungen und eine Stunde später erneut versucht.
+- Den Zwischenordner `.cache/` kannst du jederzeit löschen, er wird neu aufgebaut.
 
 ## Aktionen
 
@@ -70,4 +82,5 @@ Jedes Gerät in deinem WLAN, das die Adresse kennt, kann Buttons auslösen, auch
 
 - **iPad zeigt nichts:** Mac-IP prüfen, beide im selben WLAN? Firewall unter Systemeinstellungen → Netzwerk → Firewall: Python erlauben.
 - **Port belegt:** `STREAMDECK_PORT=8090 ./start.command`
+- **Albumauswahl meldet „Keine Erlaubnis für die Fotos-App“:** Systemeinstellungen → Datenschutz & Sicherheit → Automation → Terminal → **Fotos** einschalten, dann den Server neu starten. Steht der Eintrag dort nicht, im Terminal einmal `osascript -e 'tell application "Photos" to get name of albums'` ausführen, dann fragt macOS nach.
 - **Song wird nicht angezeigt:** Spotify muss die Desktop-App sein, und Automation für Spotify muss erlaubt sein.

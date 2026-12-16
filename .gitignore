@@ -12,3 +12,6 @@ config.json
 
 # Build-Artefakte (Download-Paket gehört in ein GitHub Release)
 *.zip
+
+# Zwischenspeicher (verkleinerte Bilder, Export aus der Fotos-App)
+.cache/

@@ -336,8 +336,11 @@ var Backend = {
     try { window.localStorage.setItem(STORE_KEY, JSON.stringify(cfg)); } catch (e) { /* privater Modus: nur im Speicher */ }
   },
   listPhotos: function (tile, cb) {
-    /* spaeter: XHR GET /api/photos?folder=... liefert eine Liste von Bild-URLs */
-    cb(testPhotos.length ? testPhotos : SAMPLE_PHOTOS);
+    /* Live: XHR GET /api/photos?album=... bzw. ?folder=... liefert eine Liste von Bild-URLs */
+    cb(testPhotos.length ? testPhotos : SAMPLE_PHOTOS, {});
+  },
+  listAlbums: function (cb) {
+    cb([{ id: 'demo-1', name: 'Favoriten' }, { id: 'demo-2', name: 'Urlaub / Italien 2024' }, { id: 'demo-3', name: 'Familie' }], '');
   },
   run: function (action, label) {
     simulate(action);
@@ -556,6 +559,7 @@ function openEditor(i) {
   if (!draft.action) { draft.action = { type: 'open_app', value: '' }; }
   if (!draft.source) { draft.source = 'clock'; }
   if (!draft.folder) { draft.folder = '~/Pictures/StreamDeck'; }
+  if (draft.kind === 'photos' && draft.source !== 'album') { draft.source = 'folder'; }
   if (!draft.interval) { draft.interval = 8; }
   drawEditor();
 }
@@ -565,6 +569,29 @@ function opts(list, sel) {
     h += '<option value="' + esc(list[i].id) + '"' + (list[i].id === sel ? ' selected' : '') + '>' + esc(list[i].label) + '</option>';
   }
   return h;
+}
+/* Alben der Fotos-App (vom Mac), fuer die Auswahl im Editor */
+var albums = { list: null, loading: false, msg: '' };
+function loadAlbums() {
+  albums.loading = true; albums.msg = 'Alben werden vom Mac geladen …';
+  Backend.listAlbums(function (list, err) {
+    albums.loading = false; albums.list = list || [];
+    albums.msg = err ? err : (albums.list.length ? 'Neue Bilder im Album erscheinen nach ein paar Minuten auf dem iPad.' : 'Keine Alben gefunden.');
+    if (draft && draft.kind === 'photos' && draft.source === 'album') { readForm(); drawEditor(); }
+  });
+}
+function albumName(id) {
+  for (var i = 0; albums.list && i < albums.list.length; i++) { if (albums.list[i].id === id) { return albums.list[i].name; } }
+  return '';
+}
+function albumOpts(d) {
+  var o = [], i, found = false;
+  if (!albums.list) { return '<option value="' + esc(d.albumId || '') + '">' + esc(d.album || 'Lädt …') + '</option>'; }
+  for (i = 0; i < albums.list.length; i++) { o.push(albums.list[i]); if (albums.list[i].id === d.albumId) { found = true; } }
+  if (d.albumId && !found) { o.unshift({ id: d.albumId, label: (d.album || 'Album') + ' (nicht gefunden)' }); }
+  if (!d.albumId && o.length) { d.albumId = o[0].id; d.album = o[0].name; }
+  for (i = 0; i < o.length; i++) { o[i] = { id: o[i].id, label: o[i].label || o[i].name }; }
+  return opts(o, d.albumId);
 }
 function drawEditor() {
   var d = draft, at = findType(d.action.type), h = [], i;
@@ -593,9 +620,17 @@ function drawEditor() {
   } else if (d.kind === 'photos') {
     var iv = [];
     for (i = 0; i < INTERVALS.length; i++) { iv.push({ id: '' + INTERVALS[i], label: 'alle ' + INTERVALS[i] + ' Sekunden' }); }
-    h.push('<div class="cf"><div class="half"><label class="lab" for="fFolder">Ordner auf dem Mac</label>' +
-      '<input class="inp" id="fFolder" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="~/Pictures/StreamDeck" value="' + esc(d.folder) + '"></div>' +
+    h.push('<div class="cf"><div class="half"><label class="lab" for="fPSrc">Bilder aus</label><select class="inp" id="fPSrc">' +
+      opts([{ id: 'album', label: 'Fotos-App (Album)' }, { id: 'folder', label: 'Ordner auf dem Mac' }], d.source) + '</select></div>' +
       '<div class="half"><label class="lab" for="fInt">Bildwechsel</label><select class="inp" id="fInt">' + opts(iv, '' + d.interval) + '</select></div></div>');
+    if (d.source === 'album') {
+      h.push('<label class="lab" for="fAlbum">Album</label><select class="inp" id="fAlbum">' + albumOpts(d) + '</select>' +
+        '<p class="hint" id="albumHint">' + esc(albums.msg) + '</p>');
+      if (!albums.list && !albums.loading) { loadAlbums(); }
+    } else {
+      h.push('<label class="lab" for="fFolder">Ordner auf dem Mac</label>' +
+        '<input class="inp" id="fFolder" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="~/Pictures/StreamDeck" value="' + esc(d.folder) + '">');
+    }
     h.push('<label class="lab" for="fFiles">Zum Ausprobieren: Bilder von diesem Gerät</label>' +
       '<input class="inp" id="fFiles" type="file" accept="image/*" multiple style="padding-top:9px">' +
       '<p class="hint">Nur für diese Vorschau und nicht gespeichert. Später zeigt die Kachel die Bilder aus dem Mac-Ordner.' +
@@ -638,13 +673,18 @@ function readForm() {
   if ((f = $('fSrc'))) { draft.source = f.value; }
   if ((f = $('fFolder'))) { draft.folder = f.value; }
   if ((f = $('fInt'))) { draft.interval = parseInt(f.value, 10); }
+  if ((f = $('fAlbum')) && f.value) { draft.albumId = f.value; draft.album = albumName(f.value) || draft.album; }
 }
 function cleanTile(d) {
   var t = { id: d.id, kind: d.kind, label: d.label || 'Ohne Namen', icon: d.icon, color: d.color };
   if (d.kind === 'button') { t.action = { type: d.action.type, value: d.action.value }; }
   if (d.kind === 'info') { t.source = d.source; t.icon = d.source === 'cpu' ? 'cpu' : (d.source === 'nowplaying' ? 'music' : 'clock'); }
   if (d.kind === 'volume') { t.icon = 'volume'; }
-  if (d.kind === 'photos') { t.icon = 'image'; t.folder = d.folder; t.interval = d.interval; }
+  if (d.kind === 'photos') {
+    t.icon = 'image'; t.interval = d.interval;
+    if (d.source === 'album' && d.albumId) { t.source = 'album'; t.albumId = d.albumId; t.album = d.album || ''; }
+    else { t.folder = d.folder; }
+  }
   return t;
 }
 function drawPreview() {
@@ -669,6 +709,8 @@ $('sheet').addEventListener('change', function (e) {
     for (k = 0; k < files.length && k < 50; k++) { testPhotos.push(URL.createObjectURL(files[k])); }
     resetPhotoTiles(); drawEditor(); return;
   }
+  if (id === 'fPSrc') { draft.source = e.target.value; resetPhotoTiles(); drawEditor(); return; }
+  if (id === 'fAlbum') { resetPhotoTiles(); drawPreview(); return; }
   if (id === 'fKind') {
     draft.kind = e.target.value;
     if (editIndex < 0 && draft.label === 'Neuer Button' && draft.kind === 'photos') { draft.label = 'Fotos'; draft.color = '#2b2f3a'; }
@@ -812,7 +854,12 @@ function showUi() {
   show.calm = setTimeout(function () { addClass($('show'), 'calm'); }, 3000);
 }
 function openShow(t) {
-  Backend.listPhotos(t, function (list) {
+  Backend.listPhotos(t, function (list, info) {
+    if (!list || !list.length) {
+      info = info || {};
+      toast(t.label, info.error ? 'Fehler beim Laden der Bilder' : (info.syncing ? 'Bilder werden gerade aus der Fotos-App geholt …' : 'Keine Bilder gefunden'), info.error || '');
+      return;
+    }
     show.tile = t; show.list = list; show.n = 0;
     addClass($('show'), 'on'); showPaint(); showArm(); showUi();
   });

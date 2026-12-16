@@ -19,6 +19,8 @@ from urllib.parse import quote
 from flask import Flask, abort, jsonify, request, send_file, send_from_directory
 from flask_sock import Sock
 
+from photos_library import PhotosLibrary
+
 BASE = os.path.dirname(os.path.abspath(__file__))
 PUBLIC = os.path.join(BASE, "public")
 CONFIG_FILE = os.path.join(BASE, "config.json")
@@ -28,6 +30,8 @@ PORT = int(os.environ.get("STREAMDECK_PORT", "8080"))
 HOME = os.path.expanduser("~")
 PHOTO_EXT = (".jpg", ".jpeg", ".png", ".heic", ".heif", ".gif", ".tif", ".tiff", ".webp")
 DEFAULT_PHOTO_FOLDER = "~/Pictures/StreamDeck"
+
+LIBRARY_CACHE = os.path.join(BASE, ".cache", "library")
 
 app = Flask(__name__, static_folder=None)
 sock = Sock(app)
@@ -254,6 +258,9 @@ def scaled_photo(src, width):
     return out
 
 
+library = PhotosLibrary(LIBRARY_CACHE, log=log)
+
+
 # ---------------------------------------------------------------- Routen
 @app.after_request
 def no_cache(resp):
@@ -298,8 +305,24 @@ def api_state():
         return jsonify(dict(state))
 
 
+@app.route("/api/albums")
+def api_albums():
+    """Alben der Fotos-App fuer die Auswahl im Bearbeiten-Dialog."""
+    try:
+        return jsonify({"ok": True, "albums": library.list_albums()})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "albums": [], "error": str(e)})
+
+
 @app.route("/api/photos")
 def api_photos():
+    width = request.args.get("w", "1024")
+    album = request.args.get("album")
+    if album:
+        names, status = library.photos(album)
+        urls = ["/api/photo?album=%s&name=%s&w=%s" % (quote(album), quote(n), quote(width)) for n in names]
+        status.update({"album": album, "photos": urls})
+        return jsonify(status)
     folder = request.args.get("folder") or DEFAULT_PHOTO_FOLDER
     path = photo_folder(folder)
     if folder == DEFAULT_PHOTO_FOLDER:
@@ -309,19 +332,24 @@ def api_photos():
                        if n.lower().endswith(PHOTO_EXT) and not n.startswith("."))
     except OSError:
         names = []
-    width = request.args.get("w", "1024")
     urls = ["/api/photo?folder=%s&name=%s&w=%s" % (quote(folder), quote(n), quote(width)) for n in names]
     return jsonify({"folder": folder, "photos": urls})
 
 
 @app.route("/api/photo")
 def api_photo():
-    path = photo_folder(request.args.get("folder"))
     name = os.path.basename(request.args.get("name", ""))
-    src = os.path.join(path, name)
-    if not name or not os.path.isfile(src):
+    album = request.args.get("album")
+    if album:
+        src = library.file_for(album, name) if name else None
+    else:
+        src = os.path.join(photo_folder(request.args.get("folder")), name)
+    if not name or not src or not os.path.isfile(src):
         abort(404)
-    width = max(256, min(2048, int(request.args.get("w", "1024") or 1024)))
+    try:
+        width = max(256, min(2048, int(request.args.get("w", "1024") or 1024)))
+    except ValueError:
+        width = 1024
     try:
         out = scaled_photo(src, width)
     except Exception:  # noqa: BLE001

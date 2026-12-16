@@ -13,6 +13,12 @@ config.json
 # Build-Artefakte (Download-Paket gehört in ein GitHub Release)
 *.zip
 
-# Zugangsdaten fuer die offizielle Diyanet-API (optional) und Caches
-diyanet_login.json
+# Zwischenspeicher (verkleinerte Bilder, Export aus der Fotos-App)
 .cache/
+
+# Spotify: eigene Client-ID und Anmeldedaten (siehe README)
+spotify.json
+.spotify_token.json
+
+# Zugangsdaten fuer die offizielle Diyanet-API (optional)
+diyanet_login.json

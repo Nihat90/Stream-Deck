@@ -8,6 +8,7 @@ Live-Werte (CPU, Lautstaerke, Spotify) per WebSocket an das iPad.
 import hashlib
 import json
 import os
+import re
 import shlex
 import socket
 import subprocess
@@ -16,10 +17,12 @@ import threading
 import time
 from urllib.parse import quote
 
-from flask import Flask, abort, jsonify, request, send_file, send_from_directory
+from flask import Flask, abort, jsonify, redirect, request, send_file, send_from_directory
 from flask_sock import Sock
 
 import prayer
+from photos_library import PhotosLibrary
+from spotify_api import SpotifyError, SpotifyWeb
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 PUBLIC = os.path.join(BASE, "public")
@@ -31,13 +34,15 @@ HOME = os.path.expanduser("~")
 PHOTO_EXT = (".jpg", ".jpeg", ".png", ".heic", ".heif", ".gif", ".tif", ".tiff", ".webp")
 DEFAULT_PHOTO_FOLDER = "~/Pictures/StreamDeck"
 
+LIBRARY_CACHE = os.path.join(BASE, ".cache", "library")
+
 app = Flask(__name__, static_folder=None)
 sock = Sock(app)
 app.register_blueprint(prayer.bp)  # Gebetszeiten: /api/prayer...
 lock = threading.Lock()
 clients = set()
 state = {"volume": 0, "muted": False, "cpu": 0, "playing": False,
-         "title": "", "artist": "", "pos": 0, "len": 0, "spotify": False}
+         "title": "", "artist": "", "pos": 0, "len": 0, "spotify": False, "art": "", "shuffle": False}
 
 
 # ---------------------------------------------------------------- Hilfen
@@ -140,10 +145,13 @@ def run_action(action):
         else:
             raise ValueError("Lautstaerke: up, down, mute oder 0-100")
     elif t == "media":
-        cmd = {"playpause": "playpause", "next": "next track", "previous": "previous track"}.get(v)
+        cmd = {"playpause": "playpause", "next": "next track", "previous": "previous track",
+               "shuffle": "set shuffling to not shuffling"}.get(v)
         if not cmd:
-            raise ValueError("Medien: playpause, next oder previous")
+            raise ValueError("Medien: playpause, next, previous oder shuffle")
         osascript('tell application "Spotify" to ' + cmd)
+    elif t == "spotify_play":
+        osascript('tell application "Spotify" to play track ' + as_str(spotify_uri(v)), timeout=15)
     elif t == "shell":
         # Laeuft im Hintergrund, damit lange Befehle das iPad nicht blockieren.
         subprocess.Popen(["/bin/zsh", "-lc", v], stdout=subprocess.DEVNULL,
@@ -153,6 +161,15 @@ def run_action(action):
     else:
         raise ValueError("Unbekannte Aktion: %s" % t)
     poll_state()  # Anzeige sofort aktualisieren
+
+
+def spotify_uri(v):
+    """spotify:playlist:ID oder https://open.spotify.com/playlist/ID?si=... -> spotify:playlist:ID"""
+    m = re.match(r"^(?:spotify:|https?://open\.spotify\.com/(?:intl-[a-z]+/)?)"
+                 r"(playlist|album|track|artist|show|episode)[:/]([A-Za-z0-9]+)", v.strip())
+    if not m:
+        raise ValueError("Spotify-Link oder -URI erwartet, z. B. spotify:playlist:37i9dQZF1DXcBWIGoYBM5M")
+    return "spotify:%s:%s" % (m.group(1), m.group(2))
 
 
 def handle_run(msg):
@@ -174,7 +191,11 @@ if application "Spotify" is running then
     set s to (player state as string)
     if s is "stopped" then return "stopped"
     set t to current track
-    return s & tab & (name of t) & tab & (artist of t) & tab & (player position as integer) & tab & ((duration of t) div 1000)
+    set art to ""
+    try
+      set art to artwork url of t
+    end try
+    return s & tab & (name of t) & tab & (artist of t) & tab & (player position as integer) & tab & ((duration of t) div 1000) & tab & art & tab & (shuffling as string)
   end tell
 end if
 return "off"
@@ -203,12 +224,13 @@ def poll_state():
     try:
         out = osascript(SPOTIFY_SCRIPT)
         if out in ("off", "stopped"):
-            new.update(spotify=out != "off", playing=False, pos=0, len=0, artist="Spotify",
+            new.update(spotify=out != "off", playing=False, pos=0, len=0, artist="Spotify", art="",
                        title="Gestoppt" if out == "stopped" else "Nicht geöffnet")
         else:
-            s, title, artist, pos, length = out.split("\t")
+            s, title, artist, pos, length, art, shuffle = (out.split("\t") + ["", ""])[:7]
             new.update(spotify=True, playing=s == "playing", title=title, artist=artist,
-                       pos=int(pos or 0), len=int(length or 0))
+                       pos=int(pos or 0), len=int(length or 0),
+                       art=art if art.startswith("https://") else "", shuffle=shuffle == "true")
     except Exception:
         pass
     with lock:
@@ -257,6 +279,10 @@ def scaled_photo(src, width):
     return out
 
 
+library = PhotosLibrary(LIBRARY_CACHE, log=log)
+spotify = SpotifyWeb(BASE, PORT, log=log)
+
+
 # ---------------------------------------------------------------- Routen
 @app.after_request
 def no_cache(resp):
@@ -301,8 +327,24 @@ def api_state():
         return jsonify(dict(state))
 
 
+@app.route("/api/albums")
+def api_albums():
+    """Alben der Fotos-App fuer die Auswahl im Bearbeiten-Dialog."""
+    try:
+        return jsonify({"ok": True, "albums": library.list_albums()})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "albums": [], "error": str(e)})
+
+
 @app.route("/api/photos")
 def api_photos():
+    width = request.args.get("w", "1024")
+    album = request.args.get("album")
+    if album:
+        names, status = library.photos(album)
+        urls = ["/api/photo?album=%s&name=%s&w=%s" % (quote(album), quote(n), quote(width)) for n in names]
+        status.update({"album": album, "photos": urls})
+        return jsonify(status)
     folder = request.args.get("folder") or DEFAULT_PHOTO_FOLDER
     path = photo_folder(folder)
     if folder == DEFAULT_PHOTO_FOLDER:
@@ -312,24 +354,93 @@ def api_photos():
                        if n.lower().endswith(PHOTO_EXT) and not n.startswith("."))
     except OSError:
         names = []
-    width = request.args.get("w", "1024")
     urls = ["/api/photo?folder=%s&name=%s&w=%s" % (quote(folder), quote(n), quote(width)) for n in names]
     return jsonify({"folder": folder, "photos": urls})
 
 
 @app.route("/api/photo")
 def api_photo():
-    path = photo_folder(request.args.get("folder"))
     name = os.path.basename(request.args.get("name", ""))
-    src = os.path.join(path, name)
-    if not name or not os.path.isfile(src):
+    album = request.args.get("album")
+    if album:
+        src = library.file_for(album, name) if name else None
+    else:
+        src = os.path.join(photo_folder(request.args.get("folder")), name)
+    if not name or not src or not os.path.isfile(src):
         abort(404)
-    width = max(256, min(2048, int(request.args.get("w", "1024") or 1024)))
+    try:
+        width = max(256, min(2048, int(request.args.get("w", "1024") or 1024)))
+    except ValueError:
+        width = 1024
     try:
         out = scaled_photo(src, width)
     except Exception:  # noqa: BLE001
         abort(415)
     return send_file(out, mimetype="image/jpeg", max_age=86400)
+
+
+# ---------------------------------------------------------------- Spotify (Web API, optional)
+def page(title, text):
+    return ("<!DOCTYPE html><meta charset='utf-8'><meta name='viewport' content='width=device-width'>"
+            "<title>Stream Deck</title><body style='font:17px -apple-system,Helvetica,sans-serif;"
+            "background:#0d0e12;color:#e9ebf0;padding:40px;max-width:560px;margin:auto'>"
+            "<h2>%s</h2><p>%s</p></body>" % (title, text))
+
+
+@app.route("/api/spotify/status")
+def spotify_status():
+    return jsonify(spotify.status())
+
+
+@app.route("/api/spotify/playlists")
+def spotify_playlists():
+    try:
+        return jsonify({"ok": True, "playlists": spotify.playlists(force=request.args.get("refresh") == "1")})
+    except SpotifyError as e:
+        return jsonify({"ok": False, "playlists": [], "error": str(e)})
+
+
+@app.route("/api/spotify/connect", methods=["POST"])
+def spotify_connect():
+    """Vom iPad aus: oeffnet die Spotify-Anmeldung im Browser auf dem Mac."""
+    if not spotify.client_id():
+        return jsonify({"ok": False, "error": "Keine Client-ID eingetragen (spotify.json), siehe README"})
+    try:
+        subprocess.Popen(["open", "http://127.0.0.1:%d/api/spotify/login" % PORT])
+    except OSError as e:
+        return jsonify({"ok": False, "error": "Browser auf dem Mac nicht geöffnet: %s" % e})
+    return jsonify({"ok": True})
+
+
+@app.route("/api/spotify/logout", methods=["POST"])
+def spotify_logout():
+    spotify.logout()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/spotify/login")
+def spotify_login():
+    if request.remote_addr not in ("127.0.0.1", "::1"):
+        return page("Bitte auf dem Mac anmelden",
+                    "Spotify leitet nach der Anmeldung auf 127.0.0.1 zurück, also auf das Gerät selbst. "
+                    "Öffne deshalb auf dem Mac <b>http://127.0.0.1:%d/api/spotify/login</b> oder tippe "
+                    "auf dem iPad auf „Mit Spotify verbinden“." % PORT)
+    try:
+        return redirect(spotify.login_url())
+    except SpotifyError as e:
+        return page("Spotify ist nicht eingerichtet", str(e)), 400
+
+
+@app.route("/api/spotify/callback")
+def spotify_callback():
+    if request.args.get("error"):
+        return page("Abgebrochen", "Spotify meldet: %s" % request.args.get("error")), 400
+    try:
+        spotify.callback(request.args.get("code", ""), request.args.get("state", ""))
+    except SpotifyError as e:
+        return page("Das hat nicht geklappt", str(e)), 400
+    broadcast({"type": "spotify", "status": spotify.status()})
+    return page("Mit Spotify verbunden", "Deine Playlists erscheinen jetzt auf dem iPad. Du kannst dieses Fenster schließen.")
 
 
 @sock.route("/ws")

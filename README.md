@@ -8,17 +8,18 @@ Dein altes iPad als Bedienfeld für den Mac. Der Mac ist der Server, das iPad ze
 StreamDeck/
 ├── start.command        Doppelklick startet alles
 ├── server.py            Python/Flask-Server (Aktionen, Live-Werte, Fotos)
+├── photos_library.py    Bilder aus der Fotos-App (Export per AppleScript)
+├── spotify_api.py       Spotify-Playlists über die Web API (optional)
+├── spotify.json         deine Spotify-Client-ID (optional, nicht im Repo)
 ├── prayer.py            Gebetszeiten von Diyanet (mit Tagescache)
 ├── requirements.txt     flask, flask-sock, certifi
 ├── default_config.json  Beispielkacheln für den ersten Start
-├── config.json          deine Kacheln (entsteht beim ersten Speichern, nicht im Repo)
+├── config.json          deine Kacheln und Seiten (entsteht beim ersten Speichern, nicht im Repo)
 └── public/
     ├── index.html       Oberfläche fürs iPad (ES5, läuft auf iOS 12)
     ├── backend.js       Verbindung zum Mac (WebSocket, sonst Polling)
     └── prayer.js        Gebetszeiten-Kachel
 ```
-
-Fotos für die Diashow kommen in `~/Pictures/StreamDeck` (oder einen anderen Ordner, den du in der Fotokachel einträgst). JPG, PNG und HEIC gehen; der Mac verkleinert sie automatisch für das iPad.
 
 ## 1. Auf dem Mac starten
 
@@ -36,8 +37,8 @@ Unter **Systemeinstellungen → Datenschutz & Sicherheit**:
 | Bereich | Was eintragen | Wofür |
 |---|---|---|
 | **Bedienungshilfen** | Terminal (bzw. die App, aus der du startest) | Tastenkürzel senden |
-| **Automation** | Terminal → System Events, Spotify, Finder | AppleScript-Steuerung; macOS fragt beim ersten Button-Druck selbst nach, dann **OK** klicken |
-| **Dateien und Ordner** | Terminal → Bilder | Fotos lesen (Abfrage erscheint beim ersten Diashow-Aufruf) |
+| **Automation** | Terminal → System Events, Spotify, Finder, **Fotos** | AppleScript-Steuerung; macOS fragt beim ersten Button-Druck selbst nach, dann **OK** klicken. „Fotos“ wird beim ersten Öffnen der Albumauswahl abgefragt |
+| **Dateien und Ordner** | Terminal → Bilder | Fotos aus einem Ordner lesen (Abfrage erscheint beim ersten Diashow-Aufruf) |
 
 Klappt ein Tastenkürzel nicht: Terminal in **Bedienungshilfen** einmal aus- und wieder einschalten und den Server neu starten.
 
@@ -50,6 +51,52 @@ Klappt ein Tastenkürzel nicht: Terminal in **Bedienungshilfen** einmal aus- und
 
 Damit die Adresse gleich bleibt, im Router dem Mac eine feste IP zuweisen (bei der FRITZ!Box: Heimnetz → Netzwerk → Gerät → „Immer dieselbe IPv4-Adresse zuweisen“).
 
+## Fotoalbum
+
+Die Fotokachel zeigt eine Diashow, standardmäßig aus der **Fotos-App**. Einmalig einrichten: **Bearbeiten** → Fotokachel antippen → unter **Album** dein Album wählen → **Speichern**. Einen Ordner brauchst du dafür nicht. Unter **Bilder aus** gibt es zwei Quellen:
+
+- **Fotos-App (Album):** ein Album aus deiner Fotos-Mediathek, auch Alben in Ordnern. Tipp: Lege in der Fotos-App ein eigenes Album „Stream Deck“ an und ziehe die gewünschten Bilder hinein.
+- **Ordner auf dem Mac:** z. B. `~/Pictures/StreamDeck`. JPG, PNG und HEIC gehen.
+
+So funktioniert das Album: Der Mac exportiert die Bilder per AppleScript aus der Fotos-App in den Zwischenordner `.cache/library/` im Projekt und verkleinert sie für das iPad. Beim ersten Mal dauert das je nach Albumgröße ein paar Minuten; die Bilder erscheinen nach und nach. Danach gleicht der Mac das Album höchstens alle 15 Minuten ab (neue Bilder kommen dazu, entfernte verschwinden). Videos werden ausgelassen, pro Album werden höchstens die letzten 300 Bilder geholt.
+
+- Die Fotos-App startet dafür im Hintergrund, das ist normal.
+- **iCloud-Fotos:** Ist „Mac-Speicher optimieren“ eingeschaltet, liegen viele Bilder nur als Vorschau auf dem Mac. Die Fotos-App lädt sie beim Export selbst aus iCloud; das braucht Internet und dauert länger. Klappt es nicht, wird das Bild übersprungen und eine Stunde später erneut versucht.
+- Den Zwischenordner `.cache/` kannst du jederzeit löschen, er wird neu aufgebaut.
+
+## Seiten
+
+Oben neben „Stream Deck“ stehen Tabs, sobald es mehr als eine Seite gibt; du kannst auch nach links oder rechts wischen. Unter **Config → Seiten** benennst du Seiten um, fügst weitere Kachelseiten hinzu oder entfernst sie. Im Bearbeiten-Dialog einer Kachel wählst du unter **Seite**, wo sie liegt.
+
+In der `config.json` steht das so: `"pages": [{"id": "main", "title": "Start", "kind": "tiles"}, {"id": "spotify", "title": "Spotify", "kind": "spotify"}]`, und eine Kachel auf einer weiteren Seite hat `"page": "<id>"`.
+
+## Spotify-Seite (optional)
+
+Die Spotify-Seite zeigt den aktuellen Song mit Cover und Steuerung (Zufall, Zurück, Play/Pause, Weiter) und daneben deine Playlists. Ein Tipp auf eine Playlist spielt sie in der Spotify-App auf dem Mac.
+
+Song und Steuerung kommen per AppleScript direkt aus der Spotify-App. **Die Playlists** gibt es nur über die Spotify Web API, und dafür brauchst du einmalig eine eigene Developer-App. Ohne sie bleibt die Spotify-Seite ausgeblendet, sonst ändert sich nichts.
+
+Voraussetzung: Spotify verlangt seit Februar 2026 für solche privaten Developer-Apps ein **Spotify-Premium-Konto**.
+
+1. Auf dem Mac <https://developer.spotify.com/dashboard> öffnen und mit deinem Spotify-Konto anmelden (beim ersten Mal die Bedingungen bestätigen).
+2. **Create app** wählen und ausfüllen:
+   - App name: `Stream Deck`, App description: `iPad Stream Deck`
+   - Redirect URI: `http://127.0.0.1:8080/api/spotify/callback` eintragen und **Add** drücken (genau so, mit `127.0.0.1`, nicht `localhost`; bei anderem Port die Zahl anpassen)
+   - Bei „Which API/SDKs are you planning to use?“ **Web API** ankreuzen, Bedingungen bestätigen, **Save**.
+3. In der App auf **Settings** gehen und die **Client ID** kopieren. Ein Client Secret brauchst du nicht.
+4. Im Terminal (die ID einsetzen):
+   ```
+   echo '{"client_id": "HIER_DEINE_CLIENT_ID"}' > ~/StreamDeck/spotify.json
+   ```
+5. Server neu starten (Terminalfenster schließen, `start.command` erneut öffnen). Auf dem iPad erscheint jetzt der Tab **Spotify**.
+6. Dort auf **Mit Spotify verbinden** tippen. Auf dem Mac öffnet sich der Browser mit der Spotify-Anmeldung: anmelden und **Zustimmen**. Danach steht dort „Mit Spotify verbunden“, und die Playlists erscheinen auf dem iPad.
+
+Die Anmeldung bleibt gespeichert (Datei `.spotify_token.json`, nicht im Repo). Zum Abmelden diese Datei löschen.
+
+Meldet die Seite „Spotify verweigert den Zugriff (403)“: Im Developer-Dashboard in deiner App unter **User Management** deinen Namen und die E-Mail deines Spotify-Kontos eintragen, und prüfen, ob das Konto Premium hat.
+
+Einzelne Playlists, Alben oder Songs kannst du auch auf normale Kacheln legen: Aktion **Spotify abspielen** und als Wert den Link aus Spotify (**Teilen → Link kopieren**). Das geht auch ohne Developer-App.
+
 ## Aktionen
 
 | Typ | Beispiel-Wert |
@@ -58,11 +105,14 @@ Damit die Adresse gleich bleibt, im Router dem Mac eine feste IP zuweisen (bei d
 | App öffnen | `Spotify` |
 | URL öffnen | `https://www.youtube.com` |
 | Lautstärke | `up`, `down`, `mute` oder eine Zahl `0`–`100` |
-| Medien (Spotify) | `playpause`, `next`, `previous` |
+| Medien (Spotify) | `playpause`, `next`, `previous`, `shuffle` |
+| Spotify abspielen | `https://open.spotify.com/playlist/…` oder `spotify:album:…` |
 | Terminal-Befehl | `say "Hallo"` |
 | AppleScript | `tell application "Finder" to make new Finder window` |
 
 Kacheln bearbeitest du direkt auf dem iPad über **Bearbeiten**; gespeichert wird in `config.json` auf dem Mac.
+
+Jede Kachel kann unter **Größe** auf Normal (1x1), Breit (2x1), Hoch (1x2) oder Groß (2x2) gestellt werden; in der `config.json` steht das als `"w": 2` und `"h": 2`. Die Kacheln werden der Reihe nach in das erste freie Feld gelegt, in das sie passen, so bleiben keine Lücken.
 
 ## Gebetszeiten (Diyanet)
 
@@ -84,4 +134,5 @@ Jedes Gerät in deinem WLAN, das die Adresse kennt, kann Buttons auslösen, auch
 
 - **iPad zeigt nichts:** Mac-IP prüfen, beide im selben WLAN? Firewall unter Systemeinstellungen → Netzwerk → Firewall: Python erlauben.
 - **Port belegt:** `STREAMDECK_PORT=8090 ./start.command`
+- **Albumauswahl meldet „Keine Erlaubnis für die Fotos-App“:** Systemeinstellungen → Datenschutz & Sicherheit → Automation → Terminal → **Fotos** einschalten, dann den Server neu starten. Steht der Eintrag dort nicht, im Terminal einmal `osascript -e 'tell application "Photos" to get name of albums'` ausführen, dann fragt macOS nach.
 - **Song wird nicht angezeigt:** Spotify muss die Desktop-App sein, und Automation für Spotify muss erlaubt sein.

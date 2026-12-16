@@ -1,6 +1,6 @@
 /* iPad Stream Deck: Anbindung an den Mac-Server (ES5, laeuft auf iOS 12 Safari).
    index.html ruft window.SD_BACKEND(api) auf und bekommt ein Objekt mit
-   loadConfig, saveConfig, listPhotos, run zurueck.
+   loadConfig, saveConfig, listPhotos, listAlbums, spotify*, run zurueck.
    Echtzeit ueber WebSocket, bei Problemen automatisch Polling per XHR. */
 (function () {
   'use strict';
@@ -46,6 +46,7 @@
       try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.type === 'state') { applyState(m.state); }
       else if (m.type === 'config' && m.config && m.from !== CLIENT_ID) { api.setConfig(m.config); }
+      else if (m.type === 'spotify' && m.status) { api.spotifyChanged(m.status); }
       else if (m.type === 'result') {
         var p = pending[m.id];
         if (p) { clearTimeout(p.timer); delete pending[m.id]; showResult(m, p.label, p.quiet); }
@@ -100,27 +101,56 @@
         });
       },
       listPhotos: function (tile, cb) {
+        /* Quelle: Album der Fotos-App (tile.source === 'album') oder Ordner auf dem Mac */
+        if (tile && tile.source === 'album' && !tile.albumId) {
+          cb([], { error: 'Noch kein Album gewählt: Bearbeiten, Fotokachel antippen, Album auswählen.' }); return;
+        }
+        var album = tile && tile.source === 'album' && tile.albumId;
         var folder = (tile && tile.folder) || '~/Pictures/StreamDeck';
-        var c = photoCache[folder], now = new Date().getTime();
-        if (c && c.list) { cb(c.list); }
-        if (!c || (!c.loading && now - c.at > 60000)) {
-          c = photoCache[folder] = c || { list: null, at: 0, loading: false };
+        var key = album ? 'a:' + album : 'f:' + folder;
+        var c = photoCache[key], now = new Date().getTime();
+        if (c && c.list) { cb(c.list, c.info); }
+        /* Waehrend die Fotos-App exportiert, oefter nachfragen, sonst jede Minute */
+        if (!c || (!c.loading && now - c.at > (c.info && c.info.syncing ? 4000 : 60000))) {
+          c = photoCache[key] = c || { list: null, info: {}, at: 0, loading: false };
           c.loading = true;
           var w = Math.min(2048, Math.round(Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1)));
-          xhr('GET', '/api/photos?folder=' + encodeURIComponent(folder) + '&w=' + w, undefined, function (err, d) {
+          var q = album ? 'album=' + encodeURIComponent(album) : 'folder=' + encodeURIComponent(folder);
+          xhr('GET', '/api/photos?' + q + '&w=' + w, undefined, function (err, d) {
             c.loading = false; c.at = new Date().getTime();
             if (!err && d && d.photos) {
               var first = !c.list;
-              c.list = d.photos;
-              if (first) { cb(c.list); }
-            } else if (!c.list) { c.list = []; cb(c.list); }
+              c.list = d.photos; c.info = d;
+              if (first) { cb(c.list, c.info); }
+            } else if (!c.list) { c.list = []; c.info = { error: 'Mac nicht erreichbar' }; cb(c.list, c.info); }
           });
         }
+      },
+      listAlbums: function (cb) {
+        xhr('GET', '/api/albums', undefined, function (err, d) {
+          if (err || !d) { cb([], 'Mac nicht erreichbar'); return; }
+          cb(d.albums || [], d.ok ? '' : (d.error || 'Fehler beim Lesen der Alben'));
+        });
+      },
+      /* Spotify Web API: nur aktiv, wenn auf dem Mac eine Client-ID eingetragen ist */
+      spotifyStatus: function (cb) {
+        xhr('GET', '/api/spotify/status', undefined, function (err, d) { cb(err ? {} : d); });
+      },
+      spotifyPlaylists: function (force, cb) {
+        xhr('GET', '/api/spotify/playlists' + (force ? '?refresh=1' : ''), undefined, function (err, d) {
+          if (err || !d) { cb([], 'Mac nicht erreichbar'); return; }
+          cb(d.playlists || [], d.ok ? '' : (d.error || 'Fehler'));
+        });
+      },
+      spotifyConnect: function (cb) {
+        xhr('POST', '/api/spotify/connect', {}, function (err, d) {
+          cb(err ? 'Mac nicht erreichbar' : (d && d.ok ? '' : ((d && d.error) || 'Fehler')));
+        });
       },
       run: function (action, label) {
         if (!action || !action.type) { return; }
         /* Lautstaerke/Medien sieht man an den Live-Kacheln, dafuer keine Meldung */
-        var quiet = action.type === 'volume' || action.type === 'media';
+        var quiet = action.type === 'volume' || action.type === 'media' || action.type === 'spotify_play';
         if (ws && wsOk) {
           var id = ++seq;
           pending[id] = { label: label, quiet: quiet, timer: setTimeout(function () { delete pending[id]; showResult(null, label); }, 15000) };

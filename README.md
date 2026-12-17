@@ -173,9 +173,24 @@ Die HW-Q60T hat kein WLAN und kein AirPlay, deshalb läuft das über Bluetooth. 
 
 **Automatisch auf die Soundbar:** Startest du YouTube Music oder eine Spotify-Playlist vom iPad, schaltet der Mac den Ton selbst auf die Soundbar (und verbindet sie per Bluetooth, falls nötig). Abschalten unter **Konfiguration → Musik automatisch auf die Soundbar**. Auf der YouTube-Music-Seite zeigt der Knopf unter der Steuerung, wo der Ton gerade läuft; antippen wechselt zwischen Soundbar und MacBook.
 
-## Startseite: Foto in der Mitte
+## Startseite und Designs
 
-Die Startseite zeigt das Fotoalbum groß in der Mitte, die übrigen Kacheln schweben links und rechts daneben (hochkant oben und unten). Umschalten zwischen „Foto groß in der Mitte“ und „Raster“ sowie das Schweben an/aus: **Config**.
+Die Startseite zeigt das Fotoalbum groß rechts. Links stehen die Gebetszeiten (Countdown und alle sechs Zeiten des Tages) und darunter die Musik-Kachel. Deine Buttons (Screenshot, Mikro aus …) stehen als Kurzbefehle darunter, bei wenig Platz unter dem Foto. Hochkant steht das Foto oben, Gebetszeiten und Musik nebeneinander darunter. Weitere Layouts unter **Config → Startseite**: „Foto groß in der Mitte“ (die Bühne mit schwebenden Kacheln) und „Raster“.
+
+Es gibt vier **Designs**. Du wechselst sie mit dem Design-Knopf oben rechts (jedes Antippen nimmt das nächste) oder unter **Config → Design**:
+
+| Design | Aussehen |
+|---|---|
+| **Nacht** | dunkel und ruhig (Standard) |
+| **Cimbom** | Gelb-Rot mit gestreifter Leiste und gelbem Fotorahmen |
+| **Galerie** | das Foto füllt den ganzen Bildschirm, die Kacheln liegen halbdurchsichtig darüber |
+| **Hilal** | hell, Creme und Petrol, Serifenschrift, Foto im weißen Bilderrahmen |
+
+In „Foto rechts“ nehmen die Kacheln die Farben des Designs an. Ruhemodus, Gebetszeit-Wecken, Ramazan-Modus und Laufschrift gibt es in allen Designs; den Nachthimmel im Ramazan zeigt nur „Nacht“, die anderen Designs zeigen die Ramazan-Leiste in ihren Farben.
+
+**Fotos ansehen:** Ein Tipp auf das Foto öffnet die Bilder im Vollbild, beginnend mit dem gerade gezeigten. Blättern mit den Pfeilen links/rechts, durch Wischen oder Tippen auf die Bildränder. „Pause“ hält die automatische Diashow an.
+
+Beim ersten Öffnen nach diesem Update stellt das iPad eine Startseite mit „Foto groß in der Mitte“ einmalig auf „Foto rechts“ um (`settings.layoutVersion` 3). Zurück geht es unter **Config → Startseite**.
 
 Beim ersten Öffnen nach dem Update baut das iPad eine ältere `config.json` einmalig um: Uhr- und CPU-Kachel fallen weg (die Uhrzeit steht jetzt in der Gebetszeiten-Kachel), Läuft gerade, Play/Pause, Zurück, Weiter, Lautstärke, Spotify, YouTube Music und Soundbar werden zu einer **Musik-Kachel**. Eigene Kacheln, Album, Gebetszeiten-Ort und Links bleiben. Die alte Datei sichert der Mac vorher als `config.vor-neuem-layout.json`; zurück geht es mit `cp config.vor-neuem-layout.json config.json` und Neustart (dann aber `"layoutVersion": 2` in settings ergänzen, sonst wird wieder umgebaut).
 

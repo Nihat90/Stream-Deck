@@ -118,7 +118,7 @@ Jede Kachel kann unter **Größe** auf Normal (1x1), Breit (2x1), Hoch (1x2) ode
 
 ## YouTube Music
 
-Die Kachel **YouTube Music** (Aktion „YouTube Music abspielen“) öffnet YouTube Music im Browser des Mac und startet die Musik direkt. Ist schon ein YouTube-Music-Tab offen, wird er wiederverwendet. Als Wert passt ein Link aus YouTube Music (**Teilen → Link kopieren**) zu einer Playlist, einem Album, Mix oder Song. Leer gelassen spielt sie deine Lieblingssongs („Mag ich“). Spotify wird dabei angehalten.
+Die Kachel **YouTube Music** (Aktion „YouTube Music abspielen“) öffnet YouTube Music im Browser des Mac und startet die Musik direkt. Ist schon ein YouTube-Music-Tab offen (Safari wird zuerst gefragt), wird er wiederverwendet. Sonst öffnet sie einen neuen Tab in dem Browser, der gerade läuft, also meist Safari, und erst wenn keiner läuft im Standardbrowser. Als Wert passt ein Link aus YouTube Music (**Teilen → Link kopieren**) zu einer Playlist, einem Album, Mix oder Song. Leer gelassen spielt sie deine Lieblingssongs („Mag ich“). Spotify wird dabei angehalten.
 
 **YouTube-Music-Seite auf dem iPad:** Oben gibt es den Tab **YouTube Music**. Er zeigt Cover, Titel und Fortschritt mit Zurück/Play/Weiter, dazu drei Listen: **Warteschlange** (antippen springt zu dem Song), **Playlists** aus deiner Mediathek und **Suche** nach Songs, Künstlern, Alben und Playlists. Die Musik läuft im Browser auf dem Mac, das iPad ist nur die Fernbedienung; am Mac musst du nichts anfassen. Ist am Mac kein YouTube-Music-Tab offen, startet ein Tipp auf „Lieblingssongs abspielen“ ihn. Playlists und Suche brauchen die JavaScript-Erlaubnis unten und dass du im Browser bei YouTube Music angemeldet bist. Entfernst du die Seite unter **Konfiguration → Seiten**, kommt sie nicht wieder, du kannst sie dort aber neu hinzufügen.
 
@@ -132,13 +132,13 @@ Einmalig einrichten (im Browser, in dem du bei YouTube Music angemeldet bist):
 
 Ohne die JavaScript-Erlaubnis öffnet die Kachel trotzdem die Musik, und Play/Pause/Weiter laufen dann über die Medientasten des Mac. Nur „Läuft gerade“ bleibt dann leer.
 
-### Musik bei gesperrtem Mac (eigener Player)
+### Musik bei gesperrtem Mac (eigener Player, optional)
 
-Ist der Mac gesperrt oder der Bildschirm aus, startet ein normaler Browser keine Musik in Tabs, die man nicht sieht. Darum spielt der Server YouTube Music standardmäßig in einem **eigenen Chrome-Fenster** (dem „Player“). Den startet er selbst mit Einstellungen, die das Anhalten im Hintergrund abschalten, und steuert ihn direkt. Dafür braucht es kein AppleScript und keine „JavaScript von Apple Events“-Erlaubnis. Google Chrome muss installiert sein.
+Ist der Mac gesperrt oder der Bildschirm aus, startet ein normaler Browser keine Musik in Tabs, die man nicht sieht. Wer das braucht, stellt **Konfiguration → YouTube Music abspielen in → Eigenem Chrome-Fenster** ein. Dann spielt der Server YouTube Music in einem **eigenen Chrome-Fenster** (dem „Player“). Standard ist das nicht mehr, weil man in dem frischen Chrome-Profil erst die Cookie-Abfrage von YouTube bestätigen und sich anmelden muss. Den startet er selbst mit Einstellungen, die das Anhalten im Hintergrund abschalten, und steuert ihn direkt. Dafür braucht es kein AppleScript und keine „JavaScript von Apple Events“-Erlaubnis. Google Chrome muss installiert sein.
 
 Einmalig: Auf der YouTube-Music-Seite auf dem iPad auf **„Im Player bei YouTube Music anmelden“** tippen. Am Mac öffnet sich ein Chrome-Fenster: dort mit deinem Google-Konto anmelden und das Fenster offen lassen. Der Player hat ein eigenes Profil (Ordner `.player-profile`), dein normaler Chrome bleibt unverändert. Beim nächsten Abspielen startet der Player neu und bleibt angemeldet.
 
-Solange der Server läuft, verhindert er außerdem, dass der Mac einschläft (`caffeinate`; der Bildschirm darf ausgehen). Abschalten unter **Config → Mac wach halten → Nein**. Bei zugeklapptem MacBook ohne externen Bildschirm schläft der Mac trotzdem, dann geht nichts. Wer lieber den normalen Browser steuert: **Konfiguration → YouTube Music abspielen in → Meinem Browser**.
+Solange der Server läuft, verhindert er außerdem, dass der Mac einschläft (`caffeinate`; der Bildschirm darf ausgehen). Abschalten unter **Config → Mac wach halten → Nein**. Bei zugeklapptem MacBook ohne externen Bildschirm schläft der Mac trotzdem, dann geht nichts. Zurück zum normalen Browser: **Konfiguration → YouTube Music abspielen in → Geöffnetem Browser**; ein noch offenes Player-Fenster schließt der Server dann innerhalb einer Minute.
 
 ### YouTube Music auf dem Fernseher
 

@@ -2110,7 +2110,8 @@ function openConfig() {
     setTimeout(tvStatus, 0);
   }
   h.push('<label class="lab" for="fYtmPl">YouTube Music abspielen in</label><select class="inp" id="fYtmPl">' +
-    opts([{ id: 'auto', label: 'Eigenem Player (spielt auch bei gesperrtem Mac)' }, { id: 'browser', label: 'Meinem Browser (Chrome oder Safari)' }], config.settings.ytmPlayer || 'auto') + '</select>');
+    opts([{ id: 'browser', label: 'Geöffnetem Browser (Safari oder Chrome)' }, { id: 'player', label: 'Eigenem Chrome-Fenster (nur für gesperrten Mac)' }], config.settings.ytmPlayer === 'player' ? 'player' : 'browser') + '</select>' +
+    '<p class="hint">Standard: YouTube Music läuft in dem Browser, in dem es am Mac schon offen und angemeldet ist, meist Safari. Dafür in Safari einmal „JavaScript von Apple Events erlauben“ einschalten (README).</p>');
   h.push('<label class="lab" for="fMusOut">Musik automatisch auf die Soundbar</label><select class="inp" id="fMusOut">' +
     opts([{ id: 'auto', label: 'Ja, beim Abspielen umschalten' }, { id: 'off', label: 'Nein, Tonausgang nicht ändern' }], config.settings.musicOutput || 'auto') + '</select>');
   h.push('<p class="hint">Dieses Gerät: ' + esc(iosVersion()) + ' · Version: ' + esc(mac.build || 'Vorschau') + '</p>');

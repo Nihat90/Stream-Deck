@@ -22,8 +22,9 @@ HOST = "music.youtube.com"
 DEFAULT_URL = "https://music.youtube.com/watch?list=LM"
 
 # (App-Name, Art): Chromium-Browser kennen "execute ... javascript", Safari "do JavaScript".
-BROWSERS = [("Google Chrome", "chrome"), ("Brave Browser", "chrome"),
-            ("Microsoft Edge", "chrome"), ("Safari", "safari")]
+# Safari zuerst: Dort ist YouTube Music meist schon offen und angemeldet.
+BROWSERS = [("Safari", "safari"), ("Google Chrome", "chrome"), ("Brave Browser", "chrome"),
+            ("Microsoft Edge", "chrome")]
 
 JS_ERROR_HINT = ("JavaScript von Apple Events ist im Browser aus. Chrome: Darstellung > Entwickler > "
                  "JavaScript von Apple Events erlauben. Safari: Einstellungen > Erweitert > "
@@ -246,9 +247,10 @@ NOTAB_RETRY = 20  # Sekunden, bis nach "kein YouTube-Music-Tab" wieder gesucht w
 
 
 class YouTubeMusic:
-    def __init__(self, osascript, log=print, app_dirs=None, player=None, player_mode=lambda: "auto"):
-        """player: eigener Chrome-Player (player.Player); player_mode() liefert "auto" (Player
-        nutzen, wenn Chrome da ist) oder "browser" (wie bisher den normalen Browser steuern)."""
+    def __init__(self, osascript, log=print, app_dirs=None, player=None, player_mode=lambda: "browser"):
+        """player: eigener Chrome-Player (player.Player); player_mode() liefert "browser"
+        (Standard: den schon geoeffneten Browser steuern, meist Safari) oder "player" (eigenes
+        Chrome-Fenster, nur fuer gesperrte Macs noetig). Das alte "auto" zaehlt als "browser"."""
         self.player = player
         self._player_mode = player_mode
         self._osa = osascript
@@ -296,8 +298,8 @@ class YouTubeMusic:
         try:
             mode = self._player_mode()
         except Exception:  # noqa: BLE001
-            mode = "auto"
-        return mode != "browser" and self.player is not None and self.player.available()
+            mode = "browser"
+        return mode == "player" and self.player is not None and self.player.available()
 
     def _player_js(self, js, timeout):
         try:
@@ -395,6 +397,25 @@ class YouTubeMusic:
                 continue
         return False
 
+    def _open_new(self, url):
+        """Kein YouTube-Music-Tab offen: im Browser oeffnen, der schon laeuft (zuletzt
+        genutzter zuerst, sonst Safari vor Chrome). Laeuft keiner, der Standardbrowser."""
+        order = self.installed()
+        if self._last_browser:
+            order = [b for b in order if b[0] == self._last_browser] + \
+                    [b for b in order if b[0] != self._last_browser]
+        for app, _kind in order:
+            try:
+                running = self._osa('return (application %s is running) as string' % as_str(app),
+                                    timeout=5) == "true"
+            except Exception:  # noqa: BLE001
+                running = False
+            if running:
+                subprocess.run(["open", "-a", app, url], check=True, timeout=10)
+                self._last_browser = app
+                return
+        subprocess.run(["open", url], check=True, timeout=10)
+
     # ------------------------------------------------------------ Aktionen
     def play(self, value):
         url = normalize_url(value)
@@ -402,7 +423,7 @@ class YouTubeMusic:
         if self.use_player():
             self.player.navigate(url)
         elif not self._navigate_existing(url):
-            subprocess.run(["open", url], check=True, timeout=10)
+            self._open_new(url)
         threading.Thread(target=self._ensure_playing, daemon=True).start()
         return url
 

@@ -17,13 +17,15 @@ import subprocess
 import sys
 import threading
 import time
+from html import escape as html_escape
 from urllib.parse import quote
 
-from flask import Flask, abort, jsonify, redirect, request, send_file, send_from_directory
+from flask import Flask, abort, g, jsonify, redirect, request, send_file, send_from_directory
 from flask_sock import Sock
 
 import football
 import prayer
+import security
 from audio_output import AudioOutput
 from photos_library import PhotosLibrary
 from spotify_api import SpotifyError, SpotifyWeb
@@ -43,6 +45,7 @@ PHOTO_EXT = (".jpg", ".jpeg", ".png", ".heic", ".heif", ".gif", ".tif", ".tiff",
 DEFAULT_PHOTO_FOLDER = "~/Pictures/StreamDeck"
 
 LIBRARY_CACHE = os.path.join(BASE, ".cache", "library")
+PAIRING_FILE = os.path.join(BASE, "pairing.json")  # gekoppelte Geraete (nur Hashes der Tokens)
 
 app = Flask(__name__, static_folder=None)
 sock = Sock(app)
@@ -283,9 +286,18 @@ def spotify_uri(v):
     return "spotify:%s:%s" % (m.group(1), m.group(2))
 
 
-def handle_run(msg):
+SCRIPT_ONLY_ON_MAC = ("Terminal-Befehle und AppleScripts lassen sich aus Sicherheitsgründen nur am Mac "
+                      "anlegen und ändern: dort im Browser http://localhost:%d öffnen." % PORT)
+
+
+def handle_run(msg, local=False):
     action = msg.get("action") or {}
     label = msg.get("label") or ""
+    if not isinstance(action, dict):
+        action = {}
+    if not local and not security.allowed_to_run(action, load_config()):
+        log("ABGELEHNT", label, action, "(nicht in der gespeicherten Konfiguration)")
+        return {"type": "result", "ok": False, "label": label, "error": SCRIPT_ONLY_ON_MAC}
     try:
         run_action(action)
         log("OK  ", label, action)
@@ -495,6 +507,134 @@ def no_cache(resp):
     return resp
 
 
+# ---------------------------------------------------------------- Schutz (siehe security.py)
+pairing = security.Pairing(PAIRING_FILE, log=log)
+_own_ips = {"at": 0.0, "ips": set()}
+PUBLIC_API = ("/api/pair", "/api/pair/status")
+
+
+def is_local(addr):
+    """Anfrage kommt vom Mac selbst (localhost oder seine eigene WLAN-Adresse)."""
+    ip = security.parse_ip(addr)
+    if ip is None:
+        return False
+    if ip.is_loopback:
+        return True
+    if time.time() - _own_ips["at"] > 60:
+        _own_ips.update(at=time.time(), ips={lan_ip()})
+    return str(ip) in _own_ips["ips"]
+
+
+def request_token():
+    t = request.headers.get(security.HEADER)
+    if t:
+        return t
+    # Das Cookie gilt nur fuers Lesen (Bilder, Live-Werte) und den WebSocket. Alles, was etwas
+    # ausloest, braucht die Kopfzeile, die nur unsere eigene Seite setzen kann (Schutz vor CSRF).
+    if request.method in ("GET", "HEAD") and (request.path != "/ws" or request.headers.get("Origin")):
+        return request.cookies.get(security.COOKIE)
+    return None
+
+
+def deny(status, text):
+    if request.path.startswith("/api/") or request.path == "/ws":
+        return jsonify({"ok": False, "error": text, "pair": status == 401}), status
+    return page("Kein Zugriff", text), status
+
+
+@app.before_request
+def guard():
+    addr = request.remote_addr
+    if not security.private_ip(addr):
+        log("Abgewiesen (nicht aus dem Heimnetz):", addr, request.path)
+        return deny(403, "Nur aus dem eigenen WLAN erreichbar.")
+    if not security.host_allowed(request.host):
+        log("Abgewiesen (fremder Hostname):", request.host, request.path)
+        return deny(403, "Bitte den Mac über seine IP-Adresse aufrufen, z. B. http://%s:%d" % (lan_ip(), PORT))
+    origin = request.headers.get("Origin")
+    # Ein Link oder eine Weiterleitung (z. B. Spotify-Anmeldung zurueck auf 127.0.0.1) ist ok,
+    # heimliche Anfragen einer fremden Webseite im Hintergrund nicht.
+    navigation = request.method == "GET" and request.headers.get("Sec-Fetch-Mode") == "navigate"
+    if (origin and origin != "null" and not security.same_origin(origin, request.host)) or \
+            (request.headers.get("Sec-Fetch-Site") == "cross-site" and not navigation):
+        log("Abgewiesen (fremde Webseite):", origin, request.path)
+        return deny(403, "Anfrage von einer fremden Webseite abgelehnt.")
+    if origin == "null" and request.method not in ("GET", "HEAD"):
+        return deny(403, "Anfrage von einer fremden Webseite abgelehnt.")
+    g.local = is_local(addr)
+    g.device = None
+    path = request.path
+    needs_auth = (path.startswith("/api/") and path not in PUBLIC_API) or path == "/ws"
+    if not needs_auth or g.local:
+        return None
+    g.device = pairing.check(request_token())
+    if g.device is None:
+        return deny(401, "Dieses Gerät ist nicht gekoppelt. Bitte den PIN vom Mac eingeben.")
+    return None
+
+
+@app.route("/api/pair/status")
+def pair_status():
+    paired = bool(g.local or pairing.check(request_token()))
+    if not paired:
+        log("Ein Gerät möchte sich koppeln (%s). PIN: %s" % (request.remote_addr, pairing.pin))
+    return jsonify({"ok": True, "paired": paired, "local": bool(g.local)})
+
+
+@app.route("/api/pair", methods=["POST"])
+def pair():
+    data = request.get_json(silent=True) or {}
+    token, err = pairing.pair(data.get("pin"), security.device_name(request.headers.get("User-Agent")))
+    if err:
+        return jsonify({"ok": False, "error": err}), 403
+    resp = jsonify({"ok": True, "token": token})
+    resp.set_cookie(security.COOKIE, token, max_age=security.COOKIE_AGE, path="/", samesite="Lax")
+    return resp
+
+
+def local_only():
+    if not g.get("local"):
+        abort(403)
+
+
+def fmt_time(ts):
+    return time.strftime("%d.%m.%Y %H:%M", time.localtime(ts or 0)) if ts else "–"
+
+
+@app.route("/geraete")
+def devices_page():
+    """Nur am Mac: PIN anzeigen, gekoppelte Geraete sehen und entfernen."""
+    local_only()
+    rows = "".join(
+        "<tr><td>%s</td><td>%s</td><td>%s</td><td><form method='post' action='/geraete/entfernen'>"
+        "<input type='hidden' name='id' value='%s'><button>Entfernen</button></form></td></tr>"
+        % (html_escape(d["name"]), fmt_time(d["created"]), fmt_time(d["seen"]), html_escape(d["id"]))
+        for d in pairing.listing()) or "<tr><td colspan='4'>Noch kein Gerät gekoppelt.</td></tr>"
+    body = ("Auf dem iPad <b>http://%s:%d</b> öffnen und diesen PIN eingeben:"
+            "<div style='font-size:56px;letter-spacing:8px;margin:18px 0'>%s</div>"
+            "<form method='post' action='/geraete/pin'><button>Neuen PIN erzeugen</button></form>"
+            "<h3>Gekoppelte Geräte</h3><table cellpadding='6'><tr><th align='left'>Gerät</th>"
+            "<th align='left'>Gekoppelt</th><th align='left'>Zuletzt gesehen</th><th></th></tr>%s</table>"
+            "<p style='opacity:.7'>Ein entferntes Gerät muss sich mit einem neuen PIN neu koppeln.</p>"
+            % (lan_ip(), PORT, pairing.pin, rows))
+    return page("Geräte koppeln", body)
+
+
+@app.route("/geraete/entfernen", methods=["POST"])
+def devices_remove():
+    local_only()
+    if pairing.revoke(request.form.get("id", "")):
+        log("Geraet entfernt:", request.form.get("id"))
+    return redirect("/geraete")
+
+
+@app.route("/geraete/pin", methods=["POST"])
+def devices_new_pin():
+    local_only()
+    pairing.new_pin()
+    return redirect("/geraete")
+
+
 @app.route("/")
 def index():
     return send_from_directory(PUBLIC, "index.html", max_age=0)
@@ -512,8 +652,14 @@ def get_config():
 
 @app.route("/api/config", methods=["PUT", "POST"])
 def put_config():
+    cfg = request.get_json(silent=True)
+    if not g.get("local"):
+        added = security.new_dangerous(load_config(), cfg)
+        if added:
+            log("ABGELEHNT: Konfiguration vom iPad mit neuen Befehlen", [security._key(a) for a in added])
+            return jsonify({"ok": False, "error": SCRIPT_ONLY_ON_MAC, "rejected": True}), 403
     try:
-        save_config(request.get_json(force=True))
+        save_config(cfg)
     except ValueError as e:
         return jsonify({"ok": False, "error": str(e)}), 400
     broadcast({"type": "config", "config": load_config(), "from": request.args.get("client", "")})
@@ -523,7 +669,7 @@ def put_config():
 
 @app.route("/api/run", methods=["POST"])
 def api_run():
-    return jsonify(handle_run(request.get_json(force=True) or {}))
+    return jsonify(handle_run(request.get_json(silent=True) or {}, local=g.get("local", False)))
 
 
 @app.route("/api/state")
@@ -761,6 +907,7 @@ def ytmusic_queue_play(index):
 
 @sock.route("/ws")
 def ws(conn):
+    local = g.get("local", False)
     clients.add(conn)
     poll_wake.set()  # sofort frische Werte holen
     try:
@@ -775,7 +922,7 @@ def ws(conn):
             except ValueError:
                 continue
             if msg.get("type") == "run":
-                reply = handle_run(msg)
+                reply = handle_run(msg, local=local)
                 reply["id"] = msg.get("id")
                 conn.send(json.dumps(reply, ensure_ascii=False))
             elif msg.get("type") == "ping":
@@ -833,7 +980,10 @@ def main():
     print("\n  iPad Stream Deck laeuft.\n"
           "  Auf dem iPad in Safari oeffnen:  http://%s:%d\n"
           "  Auf diesem Mac:                  http://localhost:%d\n"
-          "  Beenden mit Ctrl+C\n" % (ip, PORT, PORT), flush=True)
+          "\n"
+          "  iPad koppeln (nur einmal noetig):  PIN  %s\n"
+          "  Gekoppelte Geraete: %d  (verwalten am Mac: http://localhost:%d/geraete)\n"
+          "  Beenden mit Ctrl+C\n" % (ip, PORT, PORT, pairing.pin, len(pairing.devices), PORT), flush=True)
     app.run(host="0.0.0.0", port=PORT, threaded=True, debug=False)
 
 

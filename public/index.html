@@ -132,6 +132,14 @@ textarea.inp{height:auto;padding:10px 12px;font-family:Menlo,Courier,monospace;f
 .show .bar2 span{float:left;line-height:40px;font-size:15px}
 .show .bar2 .btn{float:right}
 .show.calm .bar2{opacity:0}
+/* Blaettern: sichtbare Pfeile links/rechts (bleiben schwach sichtbar), Wischen, Pause */
+.show .sa{position:absolute;top:50%;width:64px;height:64px;margin-top:-32px;border-radius:32px;background:rgba(0,0,0,.45);color:#fff;padding:16px;
+ -webkit-transition:opacity .3s;transition:opacity .3s}
+.show .sa svg{display:block;width:32px;height:32px}
+.show .zl .sa{left:18px}.show .zr .sa{right:18px}
+.show.calm .sa{opacity:.35}
+.show .bar2 #showP{margin-right:0}
+.show .bar2 .btn.ghost{background:rgba(0,0,0,.3);border-color:rgba(255,255,255,.4)}
 /* Seiten (Tabs oben, Wischen) */
 .tabs{float:left;margin:2px 0 0 14px}
 .tab{float:left;height:36px;line-height:36px;padding:0 14px;margin-right:6px;border-radius:18px;background:#22252e;color:#a9afbc;font-size:15px;font-weight:600;cursor:pointer}
@@ -241,12 +249,12 @@ textarea.inp{height:auto;padding:10px 12px;font-family:Menlo,Courier,monospace;f
 .rz .rzc{float:right;line-height:56px;font-size:17px;color:#d9cfa8}
 .rz .rzc b{font-size:26px;color:#fff;margin:0 8px;font-weight:700;letter-spacing:.5px}
 .rz.now .rzc b{color:#e8c15c}
-html.ramazan,.ramazan body{background:#0a1030 url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cg fill='%23f6e7b0'%3E%3Ccircle cx='20' cy='30' r='1'/%3E%3Ccircle cx='95' cy='12' r='.8' opacity='.7'/%3E%3Ccircle cx='150' cy='60' r='1.2'/%3E%3Ccircle cx='60' cy='110' r='.7' opacity='.6'/%3E%3Ccircle cx='125' cy='140' r='1' opacity='.8'/%3E%3Ccircle cx='170' cy='165' r='.6'/%3E%3Ccircle cx='35' cy='160' r='.9' opacity='.7'/%3E%3C/g%3E%3C/svg%3E") repeat}
-.ramazan .top{background:#0f1738;border-bottom-color:#2c2a5a}
+html.ramazan.th-nacht,.ramazan.th-nacht body{background:#0a1030 url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cg fill='%23f6e7b0'%3E%3Ccircle cx='20' cy='30' r='1'/%3E%3Ccircle cx='95' cy='12' r='.8' opacity='.7'/%3E%3Ccircle cx='150' cy='60' r='1.2'/%3E%3Ccircle cx='60' cy='110' r='.7' opacity='.6'/%3E%3Ccircle cx='125' cy='140' r='1' opacity='.8'/%3E%3Ccircle cx='170' cy='165' r='.6'/%3E%3Ccircle cx='35' cy='160' r='.9' opacity='.7'/%3E%3C/g%3E%3C/svg%3E") repeat}
+.ramazan.th-nacht .top{background:#0f1738;border-bottom-color:#2c2a5a}
 .ramazan .tile{box-shadow:inset 0 0 0 2px rgba(232,193,92,.7),0 8px 20px rgba(0,0,0,.55)}
 .ramazan .hero .tile{box-shadow:inset 0 0 0 3px rgba(232,193,92,.85),0 16px 36px rgba(0,0,0,.6)}
 .ramazan .tile.add{box-shadow:none}
-.ramazan .tab.sel{background:#e8c15c;color:#1a1446}
+.ramazan.th-nacht .tab.sel{background:#e8c15c;color:#1a1446}
 .nap .nr{display:block;font-size:22px;font-weight:400;letter-spacing:0;margin-top:18px;color:#5b4d24}
 @media (max-width:640px){.rz .rzh{display:none}}
 /* Musik-Kachel: Song, Steuerung, Lautstaerke, Player und Tonausgang in einer Kachel */
@@ -274,6 +282,118 @@ html.ramazan,.ramazan body{background:#0a1030 url("data:image/svg+xml;charset=ut
 .mu.wide .mu-ctl{margin-top:0}
 .mu.mini .mu-src,.mu.mini .mu-vol,.mu.mini .mu-out,.mu.mini .sub{display:none}
 .mu.mini .song{margin-top:.6em}
+/* ---------- Startseite "deck": Foto rechts gross, links Gebetszeiten, Musik und Kurzbefehle ----------
+   Positionen rechnet renderDeck() aus (absolut, ohne flex/gap). 1em = Grundschrift der Startseite. */
+.deck{margin:16px auto 0}
+.deck .cell{padding:0}
+.deck .tile{border-radius:22px;box-shadow:0 8px 22px rgba(0,0,0,.4)}
+.deck .hero .tile{border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.deck .hero .phcap{text-align:left;padding:2em 1em .7em;font-size:.95em}
+.dk-pr .pr{text-align:left;padding:.9em 1.1em}
+.dk-pr .pr .cap{margin-top:0;font-size:.82em}
+.dk-pr .pr .prn{font-size:1.15em;margin-top:.45em}
+.dk-pr .pr .big{font-size:2.8em;margin-top:0;letter-spacing:-1px}
+.dk-pr .pr .sub{font-size:.82em}
+.prx{display:none}
+.dk-pr .prx{display:block;position:absolute;left:.9em;right:.9em;bottom:.85em;height:2.6em}
+.prx span{float:left;width:16.666%;height:100%;padding:0 .12em}
+.prx b{display:block;height:100%;border-radius:.55em;background:rgba(255,255,255,.08);text-align:center;font-size:.85em;line-height:1.2;padding-top:.3em;font-weight:700}
+.prx b i{display:block;font-style:normal;font-size:.8em;font-weight:400;opacity:.85}
+.prx .nx b{background:#ff8a8a;color:#2a1519}
+.dk-tall .pr .big{font-size:3.4em;margin-top:.15em}
+.dk-tall .pr .prn{margin-top:1em}
+.dmu{padding:1em 1.1em;text-align:left}
+.dmu-h{height:1.6em;white-space:nowrap;overflow:hidden}
+.dmu-src{display:inline-block;height:2.05em;line-height:2.05em;padding:0 .85em;border-radius:1.05em;font-size:.78em;font-weight:700;background:#1db954;color:#06140b;vertical-align:top}
+.dmu-src.yt{background:#ff0033;color:#fff}
+.dmu-where{display:inline-block;font-size:.78em;line-height:2.05em;opacity:.7;margin-left:.6em;vertical-align:top}
+.dmu-now{margin-top:.8em;height:4em;overflow:hidden}
+.dmu-art{float:left;width:4em;height:4em;margin-right:.9em;border-radius:.75em;background:#2b5cff;
+ background:-webkit-linear-gradient(-45deg,#2b5cff,#8a2be2);background:linear-gradient(135deg,#2b5cff,#8a2be2);
+ -webkit-background-size:cover;background-size:cover;background-position:center center}
+.dmu-t{overflow:hidden;padding-top:.45em}
+.dmu .song{margin-top:0;font-size:1.15em}
+.dmu .sub{font-size:.9em;margin-top:0}
+.dmu .meter{margin:1em 0 0}
+.dmu-ctl{position:absolute;left:.9em;right:.9em;bottom:3.4em;height:3.5em;white-space:nowrap;text-align:center}
+.dmu-ctl span{display:inline-block;vertical-align:middle}
+.dmu .mb{width:2.75em;height:2.75em;padding:.68em;border-radius:1.4em;margin:0 .08em}
+.dmu .mb.pp{width:3.5em;height:3.5em;padding:.95em;border-radius:1.75em}
+.dmu .mv{width:2.9em;font-size:.95em;font-weight:700}
+.dmu .sep{width:1px;height:2em;margin:0 .25em;background:rgba(255,255,255,.18)}
+.dmu .mu-out{left:.9em;right:.9em;bottom:.9em;height:2.2em;line-height:2.2em;text-align:center;border-radius:.7em;font-size:.8em}
+.dk-sc .ico{width:1.6em;height:1.6em;margin:.8em auto .25em}
+.dk-sc .lbl{font-size:.74em;line-height:1.15;white-space:normal;max-height:2.35em;overflow:hidden}
+.dk-sc .tile.add .ico{margin-top:1em}
+
+/* ---------- Designs (settings.theme, Klasse th-… am html) ---------- */
+#bTheme svg{width:18px;height:18px;vertical-align:-3px;margin-right:6px}
+@media (max-width:900px){.compact h1{display:none}.compact .tabs{margin-left:0}#bTheme span{display:none}#bTheme svg{margin-right:0}}
+/* Cimbom: Gelb-Rot */
+html.th-cimbom,.th-cimbom body{background:#4a0812}
+.th-cimbom .top{background:#a90432;border-bottom:0}
+.th-cimbom #wrap{background:-webkit-repeating-linear-gradient(left,#fdb912 0,#fdb912 48px,#a90432 48px,#a90432 96px) no-repeat;
+ background:repeating-linear-gradient(90deg,#fdb912 0,#fdb912 48px,#a90432 48px,#a90432 96px) no-repeat;-webkit-background-size:100% 6px;background-size:100% 6px;padding-top:1px}
+.th-cimbom .tab,.th-cimbom .pill{background:rgba(0,0,0,.25);color:#ffe7a8}
+.th-cimbom .tab.sel{background:#fdb912;color:#4a0812}
+.th-cimbom .top .btn{background:rgba(0,0,0,.25)}
+.th-cimbom .top .btn.ghost{background:transparent;border-color:rgba(255,231,168,.45)}
+.th-cimbom .deck .tile{border-radius:14px}
+.th-cimbom .deck .hero .tile{border:4px solid #fdb912;border-radius:16px}
+.th-cimbom .dmu .mb{background:rgba(0,0,0,.22)}
+.th-cimbom .dmu .mb.pp{background:#fdb912;color:#4a0812}
+.th-cimbom .dmu .meter i{background:#fdb912}
+.th-cimbom .prx b{background:rgba(74,8,18,.1)}
+.th-cimbom .prx .nx b{background:#a90432;color:#fff}
+.th-cimbom .tk{background:#fdb912;border-top:2px solid #a90432}
+.th-cimbom .tk-run{color:#4a0812}.th-cimbom .tk-run b{color:#a90432}
+.th-cimbom .foot{color:#d79aa3}
+/* Galerie: Foto fuellt den ganzen Bildschirm, Kacheln liegen halbdurchsichtig darueber */
+html.th-galerie,.th-galerie body{background:#000}
+.th-galerie .top{position:relative;z-index:2;border-bottom:0;background:transparent;
+ background:-webkit-linear-gradient(top,rgba(0,0,0,.65),rgba(0,0,0,0));background:linear-gradient(to bottom,rgba(0,0,0,.65),rgba(0,0,0,0))}
+.th-galerie .rz,.th-galerie .foot{position:relative;z-index:2}
+.th-galerie .tab,.th-galerie .pill,.th-galerie .top .btn{background:rgba(0,0,0,.42);color:#fff}
+.th-galerie .tab.sel{background:#fff;color:#111}
+.th-galerie .top .btn.ghost{border-color:rgba(255,255,255,.35)}
+.th-galerie .deck .cell{z-index:1}
+.th-galerie .deck .tile{border-radius:26px;border:1px solid rgba(255,255,255,.14);box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.th-galerie .deck .cell.hero{position:fixed;left:0 !important;top:0 !important;width:100% !important;height:100% !important;z-index:0}
+.th-galerie .deck .hero .tile{border-radius:0;border:0;box-shadow:none}
+.th-galerie .deck .hero .phcap{display:none}
+.th-galerie .dmu .mb{background:rgba(255,255,255,.16)}
+.th-galerie .dmu .mb.pp{background:#fff;color:#111}
+.th-galerie .prx .nx b{background:#fff;color:#111}
+.th-galerie .tk{background:rgba(0,0,0,.7);border-top:0}
+.th-galerie.ramazan .deck .tile{box-shadow:inset 0 0 0 2px rgba(232,193,92,.7)}
+.th-galerie.ramazan .deck .hero .tile{box-shadow:none}
+/* Hilal: hell, Creme und Petrol, Foto im Bilderrahmen */
+html.th-hilal.pg-start,.th-hilal.pg-start body{background:#f4eee2}
+.th-hilal .top{background:#f4eee2;border-bottom-color:#e2d6bf}
+.th-hilal .top h1{font-family:Georgia,"Times New Roman",serif;color:#2b2219}
+.th-hilal .tab,.th-hilal .pill{background:#ebe2d0;color:#4a3d2e}
+.th-hilal .tab.sel{background:#1d6b66;color:#fff}
+.th-hilal .top .btn{background:#ebe2d0;color:#2b2219}
+.th-hilal .top .btn.ghost{background:transparent;border-color:#d8cbb2}
+.th-hilal .deck .tile{border-radius:18px;border:1px solid #e2d6bf;box-shadow:0 4px 14px rgba(80,60,30,.12)}
+.th-hilal .deck .dk-pr .tile{border:0}
+.th-hilal .deck .hero .tile{border:8px solid #fffdf8;box-shadow:0 6px 20px rgba(80,60,30,.2)}
+.th-hilal .dk-pr .pr .prn,.th-hilal .dk-pr .pr .big,.th-hilal .dmu .song{font-family:Georgia,"Times New Roman",serif}
+.th-hilal .dk-pr .pr .big{letter-spacing:0}
+.th-hilal .prx .nx b{background:#f3d28b;color:#2b2219}
+.th-hilal .dmu .mb,.th-hilal .dmu .mu-out{background:#efe7d7;color:#2b2219}
+.th-hilal .dmu .mb.pp{background:#1d6b66;color:#fff}
+.th-hilal .dmu .meter{background:#e2d6bf}.th-hilal .dmu .meter i{background:#1d6b66}
+.th-hilal .dmu .sep{background:#e2d6bf}
+.th-hilal .dmu-where,.th-hilal .dmu .sub{color:#6f604d;opacity:1}
+.th-hilal .rz{background:#14504c;border-bottom-color:#0f3d3a;color:#f3d28b}
+.th-hilal .tk{background:#2b2219;border-top:2px solid #f3d28b}
+.th-hilal .tk-run{color:#f4eee2}.th-hilal .tk-run b{color:#f3d28b}
+.th-hilal .foot{color:#8a7a63}
+.th-hilal.ramazan .deck .tile{box-shadow:inset 0 0 0 2px rgba(184,134,43,.75),0 4px 14px rgba(80,60,30,.12)}
+.th-hilal.ramazan .deck .hero .tile{box-shadow:0 6px 20px rgba(80,60,30,.2)}
+.th-hilal .nap{background:#000}
+html .top .btn.on,html .top .btn.pri{background:#e0115f;color:#fff}
 </style>
 <!-- Echtes Backend vom Mac (Flask liefert backend.js). Fehlt die Datei, bleibt alles Simulation. -->
 <script src="backend.js"></script>
@@ -285,7 +405,7 @@ html.ramazan,.ramazan body{background:#0a1030 url("data:image/svg+xml;charset=ut
  <div class="tabs" id="tabs"></div>
  <div class="pill"><i id="dot"></i><span id="status">Vorschau: Aktionen werden simuliert</span></div>
  <div class="acts">
-  <button class="btn" id="bEdit">Bearbeiten</button><button class="btn ghost" id="bCfg">Config</button>
+  <button class="btn ghost" id="bTheme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.3"/><circle cx="12" cy="7.5" r="1.3"/><circle cx="16" cy="10" r="1.3"/><path d="M12 21a3 3 0 0 1 0-6h2"/></svg><span id="bThemeN">Design</span></button><button class="btn" id="bEdit">Bearbeiten</button><button class="btn ghost" id="bCfg">Config</button>
  </div>
 </div>
 <div class="rz" id="rz"></div>
@@ -295,8 +415,8 @@ html.ramazan,.ramazan body{background:#0a1030 url("data:image/svg+xml;charset=ut
 <div class="tk" id="tk"><div class="tk-run" id="tkRun"></div></div>
 <div class="ov" id="ov"><div class="sheet cf" id="sheet"></div></div>
 <div class="show" id="show"><div class="img" id="showImg"></div>
- <div class="zl" id="showL"></div><div class="zm" id="showM"></div><div class="zr" id="showR"></div>
- <div class="bar2"><span id="showCap"></span><button class="btn" id="showX">Schließen</button></div></div>
+ <div class="zl" id="showL"><span class="sa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></span></div><div class="zm" id="showM"></div><div class="zr" id="showR"><span class="sa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span></div>
+ <div class="bar2"><span id="showCap"></span><button class="btn" id="showX">Schließen</button><button class="btn ghost" id="showP">Pause</button></div></div>
 <div class="nap" id="nap"><div class="nt" id="napT"></div></div>
 <div class="toast" id="toast"><b id="tT"></b><span id="tS"></span><code class="cmd" id="tC"></code></div>
 
@@ -318,9 +438,9 @@ window.onerror = function (msg, src, line) {
 var STORE_KEY = 'streamdeck.config.v1';
 var DEFAULT_CONFIG = {
   version: 1,
-  settings: { columns: 5, columnsPortrait: 4, sleepMinutes: 5, ytmPage: true, radioPage: true, layoutVersion: 2, floating: true,
+  settings: { columns: 5, columnsPortrait: 4, sleepMinutes: 5, ytmPage: true, radioPage: true, layoutVersion: 3, floating: true, theme: 'nacht',
     ticker: { on: true, team: '432', name: 'Galatasaray', dir: 'ltr' } },
-  pages: [{ id: 'main', title: 'Start', kind: 'tiles', layout: 'stage' }, { id: 'spotify', title: 'Spotify', kind: 'spotify' },
+  pages: [{ id: 'main', title: 'Start', kind: 'tiles', layout: 'deck' }, { id: 'spotify', title: 'Spotify', kind: 'spotify' },
     { id: 'ytmusic', title: 'YouTube Music', kind: 'ytmusic' }, { id: 'radio', title: 'Radio', kind: 'radio' }],
   radio: [],
   tiles: [
@@ -381,6 +501,18 @@ function migrateLayout(c) {
   main.layout = 'stage';
   c.settings.layoutVersion = 2;
   if (c.settings.floating === undefined) { c.settings.floating = true; }
+  return true;
+}
+
+/* Einmaliger Umbau auf die neue Startseite (settings.layoutVersion 3): wer die Buehne hatte, bekommt
+   das Layout "deck" (Foto rechts, links Gebetszeiten und Musik) und das Design "Nacht". Alles andere bleibt. */
+function migrateDeck(c) {
+  if (c.settings.layoutVersion >= 3 || c.settings.layoutVersion < 2 || !c.tiles || !c.tiles.length) { return false; }
+  for (var i = 0; i < c.pages.length; i++) {
+    if (c.pages[i].kind === 'tiles') { if (c.pages[i].layout === 'stage') { c.pages[i].layout = 'deck'; } break; }
+  }
+  if (!c.settings.theme) { c.settings.theme = 'nacht'; }
+  c.settings.layoutVersion = 3;
   return true;
 }
 
@@ -675,6 +807,7 @@ function normConfig(c) {
     c.settings.ytmPage = true; c.settings.radioPage = true;
   }
   if (migrateLayout(c)) { layoutMigrated = true; }
+  if (migrateDeck(c)) { layoutMigrated = true; }
   return c;
 }
 var layoutMigrated = false;
@@ -721,6 +854,17 @@ function drawTabs() {
 /* ---------- Rendering ---------- */
 /* Musik-Kachel: Aufbau je nach Form (hoch, breit oder klein) */
 function musicInner(t, sz) {
+  if (sz.deck) {
+    return '<div class="in mu dmu"><div class="dmu-h"><span class="dmu-src" data-live="musrc2" data-z="src:spotify">Spotify</span>' +
+      '<span class="dmu-where">' + (window.SD_LIVE ? 'läuft am Mac' : 'Vorschau') + '</span></div>' +
+      '<div class="dmu-now"><div class="dmu-art" data-live="art"></div><div class="dmu-t"><div class="song" data-live="song"></div><div class="sub" data-live="artist"></div></div></div>' +
+      '<div class="meter"><i data-live="songbar"></i></div>' +
+      '<div class="dmu-ctl"><span class="mb" data-z="m:previous">' + svg('prev') + '</span><span class="mb pp" data-z="m:playpause" data-live="ppicon"></span>' +
+      '<span class="mb" data-z="m:next">' + svg('next') + '</span><span class="sep"></span>' +
+      '<span class="mb" data-z="v:down">' + svg('voldown') + '</span><span class="mv" data-z="v:mute" data-live="vol"></span>' +
+      '<span class="mb" data-z="v:up">' + svg('volup') + '</span></div>' +
+      '<div class="mu-out" data-z="out" data-live="output"></div></div>';
+  }
   var form = sz.w > sz.h ? 'wide' : (sz.w === 1 && sz.h === 1 ? 'mini' : 'tall');
   var src = '<div class="mu-src sp" data-live="musrc"><span class="s1" data-z="src:spotify">Spotify</span><span class="s2" data-z="src:ytm">YouTube</span></div>';
   var info = '<div class="song" data-live="song"></div><div class="sub" data-live="artist"></div><div class="meter"><i data-live="songbar"></i></div>';
@@ -866,12 +1010,126 @@ function renderStage(idx, pi, w, h) {
   return true;
 }
 
+/* ---------- Designs ----------
+   settings.theme waehlt Farben und Rahmen (CSS-Klasse th-… am html). Die Kachelfarben der Startseite
+   ("deck") kommen aus dem Design: pr = Gebetszeiten, mu = Musik, sc = Kurzbefehle. */
+var THEMES = [
+  { id: 'nacht', name: 'Nacht', pr: '#2a1519', mu: '#151b23', sc: '#1b222c' },
+  { id: 'cimbom', name: 'Cimbom', pr: '#fdb912', mu: '#62101c', sc: '#62101c' },
+  { id: 'galerie', name: 'Galerie', pr: 'rgba(14,16,20,0.8)', mu: 'rgba(14,16,20,0.8)', sc: 'rgba(14,16,20,0.8)' },
+  { id: 'hilal', name: 'Hilal', pr: '#1d6b66', mu: '#fffdf8', sc: '#fffdf8' }
+];
+function theme() {
+  var id = config && config.settings ? config.settings.theme : '';
+  for (var i = 0; i < THEMES.length; i++) { if (THEMES[i].id === id) { return THEMES[i]; } }
+  return THEMES[0];
+}
+function applyTheme(onStart) {
+  var el = document.documentElement, th = theme(), i;
+  for (i = 0; i < THEMES.length; i++) { if (THEMES[i].id !== th.id) { rmClass(el, 'th-' + THEMES[i].id); } }
+  addClass(el, 'th-' + th.id);
+  if (onStart) { addClass(el, 'pg-start'); } else { rmClass(el, 'pg-start'); }
+  if ($('bThemeN').textContent !== th.name) { $('bThemeN').textContent = th.name; }
+}
+function nextTheme() {
+  var th = theme(), i;
+  for (i = 0; i < THEMES.length; i++) { if (THEMES[i].id === th.id) { break; } }
+  config.settings.theme = THEMES[(i + 1) % THEMES.length].id;
+  Backend.saveConfig(config); render();
+  toast('Design: ' + theme().name, 'Antippen wechselt weiter. Auch unter Config wählbar.', '');
+}
+function themed(t, col) {
+  var c = {}, k;
+  for (k in t) { if (t.hasOwnProperty(k)) { c[k] = t[k]; } }
+  c.color = col;
+  return c;
+}
+
+/* ---------- Startseite "deck" ----------
+   Quer: Foto rechts gross, links Gebetszeiten oben, Musik darunter, Kurzbefehle (Buttons) unten.
+   Hochkant: Foto oben, darunter Gebetszeiten und Musik nebeneinander, Kurzbefehle ganz unten.
+   Andere Kachelarten (Lautstaerke, Uhr, weitere Alben) passen nicht in die Kurzbefehl-Leiste:
+   dann faellt die Seite auf die Buehne zurueck. */
+function renderDeck(idx, w, h) {
+  var tiles = config.tiles, th = theme(), photo = -1, pray = -1, music = -1, sc = [], i, t;
+  for (i = 0; i < idx.length; i++) {
+    t = tiles[idx[i]];
+    if (t.kind === 'photos' && photo < 0) { photo = idx[i]; }
+    else if (t.kind === 'info' && t.source === 'prayer' && pray < 0) { pray = idx[i]; }
+    else if (t.kind === 'music' && music < 0) { music = idx[i]; }
+    else if (t.kind === 'button') { sc.push(idx[i]); }
+    else { return false; }
+  }
+  if (photo < 0) { return false; }
+  if (editMode) { sc.push(-1); }
+  var land = w >= h, G = 16, SG = 10;
+  var fs = Math.max(12, Math.min(18, Math.round(Math.min(w, h) / 48)));
+  var W = w - 32, H = h - 60 - 16 - 16 - tickerH() - ramadanH();
+  var per = land ? 4 : Math.max(4, Math.min(6, sc.length));
+  var rows = Math.ceil(sc.length / per);
+  if (rows > 2) { return false; }
+  var sh = Math.round(fs * 5.25), scH = rows ? rows * sh + (rows - 1) * SG : 0;
+  var html = [], box = {}, side, A, P, cw, y0, x0;
+  if (land) {
+    side = Math.max(300, Math.min(400, Math.round(W * 0.34)));
+    A = H - (rows ? scH + G : 0);
+    /* Zu wenig Platz links (Ramazan-Leiste, viele Buttons)? Dann stehen die Kurzbefehle unter dem Foto */
+    var need = (pray >= 0 ? fs * 12 : 0) + (music >= 0 ? fs * 17.5 : 0) + (pray >= 0 && music >= 0 ? G : 0);
+    if (rows && A < need) {
+      cw = W - side - G; x0 = side + G;
+      per = Math.max(4, Math.min(7, sc.length)); rows = Math.ceil(sc.length / per);
+      if (rows > 2) { return false; }
+      scH = rows * sh + (rows - 1) * SG; A = H; y0 = H - scH;
+      if (pray >= 0 && music >= 0) { P = Math.min(Math.round(fs * 13), Math.round(A * 0.42)); box.pr = [0, 0, side, P]; box.mu = [0, P + G, side, A - P - G]; }
+      else if (pray >= 0) { box.pr = [0, 0, side, A]; }
+      else if (music >= 0) { box.mu = [0, 0, side, A]; }
+      box.ph = [side + G, 0, W - side - G, H - scH - G];
+    }
+  }
+  if (land && !box.ph) {
+    if (pray >= 0 && music >= 0) { P = Math.min(Math.round(fs * 13), Math.round(A * 0.42)); box.pr = [0, 0, side, P]; box.mu = [0, P + G, side, A - P - G]; }
+    else if (pray >= 0) { box.pr = [0, 0, side, A]; }
+    else if (music >= 0) { box.mu = [0, 0, side, A]; }
+    box.ph = [side + G, 0, W - side - G, H];
+    cw = side; y0 = H - scH; x0 = 0;
+  } else if (!land) {
+    var B = Math.max(260, Math.min(330, Math.round(H * 0.33)));
+    var bot = (pray >= 0 || music >= 0) ? B + G : 0;
+    y0 = H - scH; x0 = 0; cw = W;
+    var by = H - (rows ? scH + G : 0) - B;
+    if (pray >= 0 && music >= 0) { var half = Math.floor((W - G) / 2); box.pr = [0, by, half, B]; box.mu = [W - half, by, half, B]; }
+    else if (pray >= 0) { box.pr = [0, by, W, B]; }
+    else if (music >= 0) { box.mu = [0, by, W, B]; }
+    box.ph = [0, 0, W, H - (rows ? scH + G : 0) - bot];
+  }
+  function st(b) { return 'left:' + b[0] + 'px;top:' + b[1] + 'px;width:' + b[2] + 'px;height:' + b[3] + 'px'; }
+  if (box.pr) { html.push(tileHtml(themed(tiles[pray], th.pr), pray, st(box.pr), { w: 1, h: 2 }, ' dk-pr' + (box.pr[3] > fs * 16 ? ' dk-tall' : ''))); }
+  if (box.mu) { html.push(tileHtml(themed(tiles[music], th.mu), music, st(box.mu), { w: 1, h: 2, deck: true }, ' dk-mu')); }
+  var bw = Math.floor((cw - (per - 1) * SG) / per), r, c, b;
+  for (i = 0; i < sc.length; i++) {
+    r = Math.floor(i / per); c = i % per;
+    b = [x0 + c * (bw + SG), y0 + r * (sh + SG), bw, sh];
+    if (sc[i] < 0) { html.push(addHtml(st(b)).replace('class="cell"', 'class="cell dk-sc"')); }
+    else { html.push(tileHtml(themed(tiles[sc[i]], th.sc), sc[i], st(b), { w: 1, h: 1 }, ' dk-sc')); }
+  }
+  html.push(tileHtml(tiles[photo], photo, st(box.ph), { w: 2, h: 2 }, ' hero'));
+  var grid = $('grid');
+  tileSize = sh;
+  grid.className = 'grid cf deck';
+  grid.style.width = W + 'px';
+  grid.style.height = H + 'px';
+  grid.style.fontSize = fs + 'px';
+  grid.innerHTML = html.join('');
+  return true;
+}
+
 function render() {
   var tiles = config.tiles;
   var w = window.innerWidth || document.documentElement.clientWidth;
   var h = window.innerHeight || document.documentElement.clientHeight;
   var pg = currentPage();
   drawTabs();
+  applyTheme(pg.kind === 'tiles');
   $('bEdit').style.display = pg.kind === 'tiles' ? '' : 'none';
   if (pg.kind !== 'tiles') {
     $('grid').style.display = 'none'; $('grid').innerHTML = '';
@@ -887,7 +1145,8 @@ function render() {
     if (pageOf(tiles[i]) === pg.id) { idx.push(i); spans.push(span(tiles[i], cols)); }
   }
   $('wrap').className = editMode ? 'editing' : '';
-  if (pg.layout === 'stage' && w >= 520) {
+  if (pg.layout === 'deck' && w >= 520 && renderDeck(idx, w, h)) { liveStatus(); updateLive(); return; }
+  if ((pg.layout === 'stage' || pg.layout === 'deck') && w >= 520) {
     for (i = 0; i < idx.length; i++) {
       if (tiles[idx[i]].kind === 'photos') {
         if (renderStage(idx, i, w, h)) { liveStatus(); updateLive(); return; }
@@ -1362,6 +1621,10 @@ function updateLive() {
   });
   setLive('output', function (el) {
     el.parentNode.style.display = ytm.pinfo && ytm.pinfo.target === 'tv' ? 'none' : ''; el.textContent = mac.output ? 'Ton: ' + mac.output : (window.SD_LIVE ? 'Ton: Mac (Soundbar-Tools fehlen?)' : 'Ton: Soundbar'); });
+  setLive('musrc2', function (el) {
+    var yt = mac.source === 'ytmusic', c = 'dmu-src' + (yt ? ' yt' : ''), z = yt ? 'src:ytm' : 'src:spotify';
+    if (el.className !== c) { el.className = c; el.textContent = yt ? 'YouTube Music' : 'Spotify'; el.setAttribute('data-z', z); }
+  });
   setLive('musrc', function (el) {
     var c = 'mu-src ' + (mac.source === 'ytmusic' ? 'yt' : 'sp');
     if (el.className !== c) { el.className = c; }
@@ -1809,10 +2072,15 @@ function openConfig() {
   var fp = firstTilesPageObj();
   if (fp) {
     h.push('<div class="cf"><div class="half"><label class="lab" for="fLay">Startseite</label><select class="inp" id="fLay">' +
-      opts([{ id: 'stage', label: 'Foto groß in der Mitte' }, { id: 'grid', label: 'Raster' }], fp.layout === 'stage' ? 'stage' : 'grid') + '</select></div>' +
+      opts([{ id: 'deck', label: 'Foto rechts, links Gebetszeiten und Musik' }, { id: 'stage', label: 'Foto groß in der Mitte' }, { id: 'grid', label: 'Raster' }],
+        fp.layout === 'deck' || fp.layout === 'stage' ? fp.layout : 'grid') + '</select></div>' +
       '<div class="half"><label class="lab" for="fFloat">Kacheln schweben</label><select class="inp" id="fFloat">' +
       opts([{ id: 'on', label: 'Ja, sanft' }, { id: 'off', label: 'Nein, ruhig' }], config.settings.floating === false ? 'off' : 'on') + '</select></div></div>');
-    h.push('<p class="hint">„Foto groß in der Mitte“ braucht eine Fotoalbum-Kachel auf der Startseite. Die übrigen Kacheln stehen links und rechts, hochkant oben und unten.</p>');
+    h.push('<p class="hint">Beide Foto-Layouts brauchen eine Fotoalbum-Kachel auf der Startseite. „Foto rechts“: Gebetszeiten und Musik links, Buttons als Kurzbefehle darunter (hochkant: Foto oben). „Schweben“ gilt nur für „Foto groß in der Mitte“.</p>');
+    h.push('<label class="lab" for="fTheme">Design</label><select class="inp" id="fTheme">' + opts(THEMES.map(function (x) {
+      return { id: x.id, label: x.name + ' – ' + ({ nacht: 'dunkel und ruhig', cimbom: 'Gelb-Rot', galerie: 'Foto über den ganzen Bildschirm', hilal: 'hell, Creme und Petrol' })[x.id] };
+    }), theme().id) + '</select>');
+    h.push('<p class="hint">Farben und Rahmen der Startseite. Schneller geht es mit dem Design-Knopf oben rechts. In „Foto rechts“ nehmen die Kacheln die Farben des Designs an.</p>');
   }
   var tc = tickerCfg();
   h.push('<div class="cf"><div class="half"><label class="lab" for="fTk">Laufschrift unten</label><select class="inp" id="fTk">' +
@@ -1928,8 +2196,14 @@ $('sheet').addEventListener('change', function (e) {
     return;
   }
   if (e.target.id === 'fLay' || e.target.id === 'fFloat') {
-    if (e.target.id === 'fLay') { firstTilesPageObj().layout = e.target.value === 'stage' ? 'stage' : 'grid'; }
+    if (e.target.id === 'fLay') { firstTilesPageObj().layout = e.target.value === 'stage' || e.target.value === 'deck' ? e.target.value : 'grid'; }
     else { config.settings.floating = e.target.value !== 'off'; }
+    Backend.saveConfig(config); render();
+    $('fJson').value = JSON.stringify(config, null, 2);
+    return;
+  }
+  if (e.target.id === 'fTheme') {
+    config.settings.theme = e.target.value;
     Backend.saveConfig(config); render();
     $('fJson').value = JSON.stringify(config, null, 2);
     return;
@@ -1968,6 +2242,7 @@ $('bEdit').addEventListener('click', function () {
   if (editMode) { toast('Bearbeiten-Modus', 'Tippe eine Kachel zum Ändern oder Verschieben, oder auf Hinzufügen.', ''); }
 }, false);
 $('bCfg').addEventListener('click', openConfig, false);
+$('bTheme').addEventListener('click', nextTheme, false);
 
 var resizeTimer = null;
 function onResize() { clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { tickerPaint(); render(); }, 120); }
@@ -1988,7 +2263,7 @@ document.addEventListener('touchmove', function (e) {
 }, noPassive);
 
 /* ---------- Diashow ---------- */
-var show = { tile: null, list: [], n: 0, timer: null, calm: null };
+var show = { tile: null, list: [], n: 0, timer: null, calm: null, paused: false };
 function resetPhotoTiles() { setLive('photo', function (el) { el.removeAttribute('data-n'); }); updateLive(); }
 function showPaint() {
   var img = $('showImg');
@@ -2004,6 +2279,8 @@ function showStep(dir) {
 }
 function showArm() {
   clearInterval(show.timer);
+  $('showP').textContent = show.paused ? 'Weiter' : 'Pause';
+  if (show.paused) { return; }
   show.timer = setInterval(function () { showStep(1); }, (parseInt(show.tile.interval, 10) || 8) * 1000);
 }
 function showUi() {
@@ -2017,7 +2294,10 @@ function openShow(t) {
       toast(t.label, info.error ? 'Fehler beim Laden der Bilder' : (info.syncing ? 'Bilder werden gerade aus der Fotos-App geholt …' : 'Keine Bilder gefunden'), info.error || '');
       return;
     }
-    show.tile = t; show.list = list; show.n = 0;
+    /* mit dem Bild anfangen, das die Kachel gerade zeigt */
+    var n = 0;
+    setLive('photo', function (el) { if (el.getAttribute('data-tid') === t.id && el.getAttribute('data-n') !== null) { n = +el.getAttribute('data-n'); } });
+    show.tile = t; show.list = list; show.n = n < list.length ? n : 0; show.paused = false;
     addClass($('show'), 'on'); showPaint(); showArm(); showUi();
   });
 }
@@ -2026,6 +2306,27 @@ $('showL').addEventListener('click', function () { showStep(-1); showUi(); }, fa
 $('showR').addEventListener('click', function () { showStep(1); showUi(); }, false);
 $('showM').addEventListener('click', showUi, false);
 $('showX').addEventListener('click', closeShow, false);
+$('showP').addEventListener('click', function () { show.paused = !show.paused; showArm(); showUi(); }, false);
+/* Wischen nach links/rechts blaettert (Tippen auf die Seiten bleibt) */
+var swipe = null;
+$('show').addEventListener('touchstart', function (e) {
+  var p = e.touches && e.touches[0];
+  swipe = p && e.touches.length === 1 ? { x: p.clientX, y: p.clientY, moved: false } : null;
+}, noPassive);
+$('show').addEventListener('touchmove', function (e) {
+  var p = e.touches && e.touches[0];
+  if (swipe && p && Math.abs(p.clientX - swipe.x) > 12) { swipe.moved = true; e.preventDefault(); }
+}, noPassive);
+$('show').addEventListener('touchend', function (e) {
+  var p = e.changedTouches && e.changedTouches[0];
+  if (!swipe || !p) { return; }
+  var dx = p.clientX - swipe.x, dy = p.clientY - swipe.y;
+  if (swipe.moved && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+    e.preventDefault(); /* kein zusaetzlicher Klick auf die Tippzonen */
+    showStep(dx < 0 ? 1 : -1); showUi();
+  }
+  swipe = null;
+}, noPassive);
 
 /* ---------- Laufschrift: naechstes Spiel ----------
    settings.ticker = {on, team (ESPN-Team-ID, 432 = Galatasaray), name, dir: 'ltr' | 'rtl'}.

@@ -137,7 +137,7 @@
     return '<div class="in pr" data-pr="tile" data-place="' + esc(id) + '" data-name="' + esc(placeName(t)) + '" data-base="' + esc(t.color || '#2b2f3a') + '">' +
       '<div class="prglow"></div><div class="cap"><b data-live="time"></b> · ' + esc(t.label) + '</div>' +
       '<div class="prn" data-pr="name"></div><div class="big" data-pr="cd"></div>' +
-      '<div class="sub" data-pr="sub"></div></div>';
+      '<div class="sub" data-pr="sub"></div><div class="prx" data-pr="all"></div></div>';
   }
 
   function update() {
@@ -167,7 +167,19 @@
     set(el, 'name', NAMES[nx.idx] + ' ' + nx.day.str[nx.idx]);
     set(el, 'cd', countdown(left));
     set(el, 'sub', (api.live ? name : 'Beispielzeiten') || NAMES[nx.idx]);
+    allTimes(el, nx);
     warn(el, left, nx.idx);
+  }
+
+  /* Alle sechs Zeiten des Tages als Leiste, die naechste hervorgehoben (nur sichtbar, wo das Layout .prx zeigt) */
+  function allTimes(el, nx) {
+    var box = el.querySelector('[data-pr="all"]'), key = nx.day.str.join(',') + '|' + nx.idx, h = [], i;
+    if (!box || box.getAttribute('data-k') === key) { return; }
+    for (i = 0; i < 6; i++) {
+      h.push('<span' + (i === nx.idx ? ' class="nx"' : '') + '><b><i>' + NAMES[i] + '</i>' + api.esc(nx.day.str[i]) + '</b></span>');
+    }
+    box.setAttribute('data-k', key);
+    box.innerHTML = h.join('');
   }
 
   /* Warnhinweis: ab WARN_MIN Minuten vorher faerbt sich die Kachel stufenlos rot,

@@ -27,3 +27,6 @@ diyanet_login.json
 config.vor-neuem-layout.json
 .player-profile/
 tv.json
+
+# Gekoppelte Geraete (Tokens als Hash)
+pairing.json

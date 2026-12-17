@@ -8,6 +8,8 @@ Dein altes iPad als Bedienfeld für den Mac. Der Mac ist der Server, das iPad ze
 StreamDeck/
 ├── start.command        Doppelklick startet alles
 ├── server.py            Python/Flask-Server (Aktionen, Live-Werte, Fotos)
+├── security.py          Schutz: Kopplung per PIN, nur Heimnetz, Befehle nur am Mac
+├── pairing.json         gekoppelte Geräte (entsteht beim ersten Koppeln, nicht im Repo)
 ├── photos_library.py    Bilder aus der Fotos-App (Export per AppleScript)
 ├── spotify_api.py       Spotify-Playlists über die Web API (optional)
 ├── spotify.json         deine Spotify-Client-ID (optional, nicht im Repo)
@@ -46,8 +48,9 @@ Klappt ein Tastenkürzel nicht: Terminal in **Bedienungshilfen** einmal aus- und
 
 1. iPad und Mac im selben WLAN.
 2. Safari öffnen, die Adresse aus dem Terminal eingeben (z. B. `http://192.168.178.23:8080`).
-3. **Teilen → Zum Home-Bildschirm**. Ab dann startet das Stream Deck im Vollbild ohne Adressleiste.
-4. Tipp: Auf dem iPad unter **Einstellungen → Anzeige & Helligkeit → Automatische Sperre → Nie**, damit es wach bleibt.
+3. Beim ersten Mal fragt das iPad nach einem **PIN**. Er steht im Terminalfenster auf dem Mac (`iPad koppeln (nur einmal noetig):  PIN  123456`). PIN eingeben, **Koppeln** tippen, fertig. Danach fragt das iPad nie wieder, auch nicht nach einem Neustart des Servers.
+4. **Teilen → Zum Home-Bildschirm**. Ab dann startet das Stream Deck im Vollbild ohne Adressleiste. Die Home-Bildschirm-App hat auf iOS 12 einen eigenen Speicher und fragt deshalb evtl. noch einmal: dann den neuen PIN aus dem Terminal nehmen (jeder PIN gilt nur einmal).
+5. Tipp: Auf dem iPad unter **Einstellungen → Anzeige & Helligkeit → Automatische Sperre → Nie**, damit es wach bleibt.
 
 Damit die Adresse gleich bleibt, im Router dem Mac eine feste IP zuweisen (bei der FRITZ!Box: Heimnetz → Netzwerk → Gerät → „Immer dieselbe IPv4-Adresse zuweisen“).
 
@@ -226,11 +229,21 @@ Optional: Wer Zugangsdaten für die offizielle Diyanet-API hat (awqatsalah.diyan
 
 ## Sicherheit
 
-Jedes Gerät in deinem WLAN, das die Adresse kennt, kann Buttons auslösen, auch Terminal-Befehle. Nutze das nur im eigenen Heimnetz, nicht in öffentlichen WLANs.
+Aus dem Internet ist der Server nicht erreichbar, solange du im Router **keine Portfreigabe** für 8080 einrichtest (bitte auch nicht tun). Im eigenen WLAN schützen ihn drei Dinge:
+
+1. **Kopplung per PIN.** Nur gekoppelte Geräte dürfen etwas abfragen oder auslösen. Der PIN steht beim Start im Terminal und gilt nur für ein Gerät; danach gibt es automatisch einen neuen. Nach 5 falschen Versuchen kommt ein neuer PIN und eine Sperre, die jedes Mal länger wird. Der Mac selbst (`http://localhost:8080`) braucht keinen PIN.
+2. **Terminal-Befehle und AppleScripts nur am Mac.** Vom iPad aus lassen sich solche Kacheln benutzen, verschieben, umbenennen und löschen, aber nicht neu anlegen oder ändern. Das gilt auch für „URL öffnen“ mit anderen Adressen als `http(s)://` und „App öffnen“ mit einem Dateipfad. Zum Anlegen am Mac im Browser `http://localhost:8080` öffnen und dort bearbeiten; das iPad übernimmt die Kachel sofort.
+3. **Nur Heimnetz, keine fremden Webseiten.** Der Server antwortet nur auf Adressen aus dem Heimnetz (192.168.x.x, 10.x.x.x usw.) und nur, wenn er über seine IP-Adresse, `localhost` oder `name.local` aufgerufen wird. Anfragen, die eine fremde Webseite im Browser heimlich an den Mac schickt, werden abgewiesen.
+
+**Geräte verwalten:** Am Mac `http://localhost:8080/geraete` öffnen. Dort stehen der aktuelle PIN und alle gekoppelten Geräte; **Entfernen** sperrt ein Gerät sofort aus (es muss sich dann neu koppeln). Alles neu: Server beenden und `pairing.json` löschen.
+
+Ruft man den Mac über einen eigenen Namen auf (nicht IP und nicht `.local`), diesen Namen beim Start erlauben: `STREAMDECK_HOSTS=meinmac.fritz.box ./start.command`.
 
 ## Probleme
 
 - **iPad zeigt nichts:** Mac-IP prüfen, beide im selben WLAN? Firewall unter Systemeinstellungen → Netzwerk → Firewall: Python erlauben.
+- **iPad fragt plötzlich wieder nach dem PIN:** Das Gerät wurde unter `/geraete` entfernt, `pairing.json` gelöscht, oder Safari-Daten wurden gelöscht. Einfach neu koppeln.
+- **Kachel mit Terminal-Befehl lässt sich auf dem iPad nicht speichern:** Absicht, siehe „Sicherheit“. Am Mac unter `http://localhost:8080` anlegen.
 - **Port belegt:** `STREAMDECK_PORT=8090 ./start.command`
 - **Albumauswahl meldet „Keine Erlaubnis für die Fotos-App“:** Systemeinstellungen → Datenschutz & Sicherheit → Automation → Terminal → **Fotos** einschalten, dann den Server neu starten. Steht der Eintrag dort nicht, im Terminal einmal `osascript -e 'tell application "Photos" to get name of albums'` ausführen, dann fragt macOS nach.
 - **Song wird nicht angezeigt:** Spotify muss die Desktop-App sein, und Automation für Spotify muss erlaubt sein. Bei YouTube Music: JavaScript von Apple Events im Browser erlauben (siehe oben).

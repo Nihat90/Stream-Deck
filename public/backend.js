@@ -7,15 +7,75 @@
 
   var CLIENT_ID = 'c' + new Date().getTime() + Math.floor(Math.random() * 1000);
 
+  /* --- Kopplung: Das iPad gibt einmal den PIN vom Mac ein und bekommt ein Token.
+     Es liegt in localStorage und als Cookie (Bilder, Live-Werte, WebSocket schicken es mit).
+     Die Home-Bildschirm-App auf iOS 12 vergisst Cookies manchmal, darum wird es bei
+     jedem Start aus localStorage wieder gesetzt. */
+  var TOKEN_KEY = 'streamdeck.token';
+  var token = '';
+  try { token = localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { token = ''; }
+  function setCookie(t) {
+    document.cookie = 'sd_token=' + (t || '') + '; path=/; max-age=' + (t ? 315360000 : 0) + '; samesite=lax';
+  }
+  if (token && document.cookie.indexOf('sd_token=' + token) < 0) { setCookie(token); }
+
+  var pairShown = false;
+  function showPairing(msg) {
+    if (pairShown) { return; }
+    if (!document.body) { setTimeout(function () { showPairing(msg); }, 200); return; }
+    pairShown = true;
+    var box = document.createElement('div');
+    box.id = 'sdPair';
+    box.setAttribute('style', 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:99999;background:#0d0e12;' +
+      'color:#e9ebf0;font:17px -apple-system,Helvetica,sans-serif;text-align:center;padding:60px 20px;overflow:auto;-webkit-overflow-scrolling:touch');
+    box.innerHTML =
+      '<div style="font-size:28px;font-weight:600;margin-bottom:14px">iPad mit dem Mac koppeln</div>' +
+      '<div style="max-width:460px;margin:0 auto 24px;line-height:1.45;opacity:.8">Den 6-stelligen PIN zeigt das ' +
+      'Terminal-Fenster auf dem Mac (start.command). Am Mac geht auch <b>http://localhost:' + (location.port || 80) + '/geraete</b>. ' +
+      'Das ist nur einmal nötig.</div>' +
+      '<input id="sdPin" type="tel" maxlength="6" autocomplete="off" placeholder="PIN" style="font-size:34px;width:200px;' +
+      'text-align:center;letter-spacing:6px;padding:10px;border-radius:12px;border:1px solid #444;background:#1b1d24;color:#fff;-webkit-appearance:none">' +
+      '<div><button id="sdPairBtn" style="margin-top:20px;font-size:20px;padding:12px 40px;border-radius:12px;border:0;' +
+      'background:#3b82f6;color:#fff;-webkit-appearance:none">Koppeln</button></div>' +
+      '<div id="sdPairMsg" style="margin-top:18px;color:#ff8a8a;min-height:24px">' + (msg || '') + '</div>';
+    document.body.appendChild(box);
+    var input = document.getElementById('sdPin'), btn = document.getElementById('sdPairBtn'), out = document.getElementById('sdPairMsg');
+    function send() {
+      var pin = (input.value || '').replace(/[^0-9]/g, '');
+      if (pin.length !== 6) { out.textContent = 'Bitte die 6 Ziffern vom Mac eingeben.'; return; }
+      btn.disabled = true; out.textContent = '';
+      xhr('POST', '/api/pair', { pin: pin }, function (err, d) {
+        btn.disabled = false;
+        if (!err && d && d.ok && d.token) {
+          try { localStorage.setItem(TOKEN_KEY, d.token); } catch (e) { /* Privatmodus: Cookie reicht */ }
+          setCookie(d.token);
+          location.reload();
+          return;
+        }
+        input.value = '';
+        out.textContent = (d && d.error) || 'Mac nicht erreichbar';
+      });
+    }
+    btn.onclick = send;
+    input.onkeyup = function (e) { if ((e.keyCode || e.which) === 13) { send(); } };
+    setTimeout(function () { try { input.focus(); } catch (e) { /* egal */ } }, 300);
+  }
+
   function xhr(method, url, body, cb, timeout) {
     var r = new XMLHttpRequest();
     r.open(method, url, true);
     r.timeout = timeout || 10000;
     if (body !== undefined) { r.setRequestHeader('Content-Type', 'application/json'); }
+    if (token) { r.setRequestHeader('X-SD-Token', token); }
     r.onreadystatechange = function () {
       if (r.readyState !== 4) { return; }
       var data = null;
       try { data = JSON.parse(r.responseText); } catch (e) { data = null; }
+      if (r.status === 401 && url !== '/api/pair') {
+        /* Nicht (mehr) gekoppelt, z. B. am Mac entfernt: altes Token weg, PIN abfragen */
+        if (token) { token = ''; try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* egal */ } setCookie(''); }
+        showPairing();
+      }
       if (cb) { cb(r.status >= 200 && r.status < 300 ? null : (r.status || 'offline'), data); }
       cb = null;
     };
@@ -107,6 +167,10 @@
       if (!document.hidden && !wsOk) { wsFails = 0; clearTimeout(retryTimer); connect(); }
       sendIdle();
     }, false);
+    /* Noch nicht gekoppelt? Dann gleich den PIN abfragen (der WebSocket wird sonst nur abgewiesen) */
+    xhr('GET', '/api/pair/status', undefined, function (err, d) {
+      if (!err && d && d.paired === false) { showPairing(); }
+    });
     connect();
 
     return {
@@ -114,6 +178,7 @@
       idle: function (on) { napping = !!on; sendIdle(); },
       loadConfig: function (cb) {
         xhr('GET', '/api/config', undefined, function (err, cfg) {
+          if (err === 401) { cb({ version: 1, settings: { columns: 5, columnsPortrait: 4 }, tiles: [] }); return; }
           if (err || !cfg || !cfg.tiles) {
             api.toast('Mac nicht erreichbar', 'Konfiguration konnte nicht geladen werden', String(err));
             cfg = { version: 1, settings: { columns: 5, columnsPortrait: 4 }, tiles: [] };
@@ -122,8 +187,14 @@
         });
       },
       saveConfig: function (cfg) {
-        xhr('PUT', '/api/config?client=' + CLIENT_ID, cfg, function (err) {
-          if (err) { api.toast('Nicht gespeichert', 'Mac nicht erreichbar', String(err)); }
+        xhr('PUT', '/api/config?client=' + CLIENT_ID, cfg, function (err, d) {
+          if (err === 403 && d && d.rejected) {
+            /* Terminal-Befehl/AppleScript vom iPad: abgelehnt, gespeicherten Stand vom Mac zurueckholen */
+            api.toast('Nicht gespeichert', 'Nur am Mac möglich', d.error || '');
+            xhr('GET', '/api/config', undefined, function (e2, c2) { if (!e2 && c2 && c2.tiles) { api.setConfig(c2); } });
+            return;
+          }
+          if (err && err !== 401) { api.toast('Nicht gespeichert', 'Mac nicht erreichbar', String(err)); }
         });
       },
       listPhotos: function (tile, cb) {

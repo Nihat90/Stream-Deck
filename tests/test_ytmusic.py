@@ -65,7 +65,8 @@ class TabTest(unittest.TestCase):
         self.assertEqual(s["title"], "Song")
         self.assertTrue(s["playing"])
         self.assertEqual(s["art"], "https://lh3.googleusercontent.com/x")
-        self.assertIn("execute t javascript", y._osa.scripts[0])
+        self.assertIn("execute t javascript", y._osa.scripts[-1])
+        self.assertIn("Safari", y._osa.scripts[0])  # Safari wird zuerst gefragt
 
     def test_safari_nutzt_do_javascript(self):
         y = make({"Safari": "ok"})
@@ -209,7 +210,7 @@ class FakePlayer:
 
 
 class PlayerModeTest(unittest.TestCase):
-    def make(self, player, mode="auto"):
+    def make(self, player, mode="player"):
         osa = FakeOsa({})
         y = YouTubeMusic(osa, log=lambda *a: None, player=player, player_mode=lambda: mode)
         y._ensure_playing = lambda: None
@@ -244,6 +245,36 @@ class PlayerModeTest(unittest.TestCase):
             y.run_js("1")
         self.assertEqual(p.calls, [])
         self.assertTrue(osa.scripts)
+
+    def test_standard_und_altes_auto_nutzen_browser(self):
+        for mode in ("auto", "browser"):
+            y, _ = self.make(FakePlayer(), mode=mode)
+            self.assertFalse(y.use_player())
+        y = YouTubeMusic(FakeOsa({}), log=lambda *a: None, player=FakePlayer())
+        self.assertFalse(y.use_player())
+
+
+class OpenNewTest(unittest.TestCase):
+    def run_play(self, answers, apps):
+        y = make(answers, apps=apps)
+        y._ensure_playing = lambda: None
+        calls = []
+        orig = ytmusic.subprocess.run
+        ytmusic.subprocess.run = lambda cmd, **kw: calls.append(cmd)
+        try:
+            y.play("PLabc")
+        finally:
+            ytmusic.subprocess.run = orig
+        return calls
+
+    def test_neuer_tab_im_laufenden_safari(self):
+        # Chrome und Safari installiert, beide ohne YT-Tab, nur Safari laeuft
+        calls = self.run_play({"Safari": "true"}, ("Safari", "Google Chrome"))
+        self.assertEqual(calls, [["open", "-a", "Safari", "https://music.youtube.com/watch?list=PLabc"]])
+
+    def test_ohne_laufenden_browser_standardbrowser(self):
+        calls = self.run_play({}, ("Safari", "Google Chrome"))
+        self.assertEqual(calls, [["open", "https://music.youtube.com/watch?list=PLabc"]])
 
 
 if __name__ == "__main__":

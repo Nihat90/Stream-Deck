@@ -78,7 +78,7 @@ def ytm_target():
     """Wo YouTube Music laeuft: "mac" (Browser/Player) oder "tv" (YouTube-App am Fernseher)."""
     return (load_config().get("settings") or {}).get("ytmTarget", "mac")
 ytm = YouTubeMusic(osascript, log, player=player,
-                   player_mode=lambda: (load_config().get("settings") or {}).get("ytmPlayer", "auto"))
+                   player_mode=lambda: (load_config().get("settings") or {}).get("ytmPlayer", "browser"))
 audio = AudioOutput()
 
 
@@ -443,6 +443,10 @@ def player_watch():
         try:
             if not player.running():
                 last_play = time.time()
+                continue
+            if not ytm.use_player():
+                # Auf "Browser" umgestellt: eigenes Chrome-Fenster nicht weiterlaufen lassen.
+                player.stop()
                 continue
             try:
                 playing = player.eval(JS_VIDEO_PLAYING, timeout=5) == "1"

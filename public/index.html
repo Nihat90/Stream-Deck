@@ -182,6 +182,7 @@ textarea.inp{height:auto;padding:10px 12px;font-family:Menlo,Courier,monospace;f
 .yt .sp-b.big{background:#ff0033;color:#fff}
 .rd .sp-b.big{background:#ff9f1c;color:#1a1206}
 .rd .yt-tabs span.act{background:#ff9f1c;color:#1a1206}
+.rd-out{vertical-align:middle;margin-left:12px}
 .rd .btn.pri{background:#ff9f1c;color:#1a1206}
 .rd .sp-art{background-size:contain;background-color:#fff}
 .rd .sp-art.none{background-color:#22252e}
@@ -1279,6 +1280,7 @@ function radioAudio() {
   if (audioEl) { return audioEl; }
   audioEl = document.createElement('audio');
   audioEl.preload = 'none';
+  audioEl.setAttribute('x-webkit-airplay', 'allow');
   document.body.appendChild(audioEl);
   audioEl.addEventListener('playing', function () { radio.status = 'play'; radioPaint(); }, false);
   audioEl.addEventListener('waiting', function () { if (radio.status !== 'stop') { radio.status = 'load'; radioPaint(); } }, false);
@@ -1295,6 +1297,25 @@ function radioPlay(st) {
   if (p && p.then) { p.then(null, function () { if (radio.status !== 'stop') { radio.status = 'err'; radioPaint(); } }); }
   try { window.localStorage.setItem('streamdeck.radio', JSON.stringify(radio.cur)); } catch (e2) {}
   radioPaint();
+  radioRelease();
+}
+/* Eine Bluetooth-Soundbar spielt nur von einem Geraet. Haengt sie am Mac, gibt der Mac sie frei,
+   damit das iPad sie bekommt. Verbinden kann eine Webseite Bluetooth nicht selbst. */
+function radioRelease() {
+  if (!Backend.releaseSoundbar) { return; }
+  Backend.releaseSoundbar(function (d) {
+    if (d && d.released) {
+      toast('Soundbar frei', d.released + ' ist jetzt vom Mac getrennt. Am iPad: Einstellungen, Bluetooth, Soundbar antippen. Danach wechselt „Ausgabe“ mit einem Tipp.', '');
+    }
+  });
+}
+function radioCanPick() {
+  return !!radioAudio().webkitShowPlaybackTargetPicker;
+}
+function radioPick() {
+  try { radioAudio().webkitShowPlaybackTargetPicker(); } catch (e) {
+    toast('Ausgabe', 'Am iPad: Einstellungen, Bluetooth, Soundbar antippen.', '');
+  }
 }
 function radioStop() {
   radio.status = 'stop';
@@ -1383,8 +1404,9 @@ function renderRadio(w, h) {
   html.push('<div class="rd"><div class="sp-now" style="width:' + nowW + 'px"><div class="sp-card cf">');
   html.push('<div class="sp-art none" data-live="rdart" style="' + (land ? '' : 'float:left;margin-right:16px;') + 'width:' + art + 'px;height:' + art + 'px"></div>');
   html.push('<div style="overflow:hidden"><div class="sp-title" data-live="rdname"></div><div class="rd-st" data-live="rdstat"></div>' +
-    '<div class="sp-ctl" style="margin-top:16px"><span class="sp-b big" data-sp="r:toggle" data-live="rdbtn"></span></div>' +
-    '<div class="sp-times" style="text-align:center;margin-top:10px">Spielt direkt auf dem iPad. Lautstärke mit den Tasten am iPad.</div></div></div></div>');
+    '<div class="sp-ctl" style="margin-top:16px"><span class="sp-b big" data-sp="r:toggle" data-live="rdbtn"></span>' +
+    (radioCanPick() ? '<span class="btn ghost rd-out" data-sp="r:out">Ausgabe</span>' : '') + '</div>' +
+    '<div class="sp-times" style="text-align:center;margin-top:10px">Spielt auf dem iPad. Für die Soundbar: Soundbar auf BT stellen, am iPad Einstellungen, Bluetooth, Soundbar antippen. Danach wechselt „Ausgabe“ zwischen iPad und Soundbar.</div></div></div></div>');
   var listH = land ? avail - 44 - 12 : avail - (art + 34 + 12) - 44 - 12;
   var tabs = [['fav', 'Favoriten'], ['DE', 'Deutschland'], ['TR', 'Türkei'], ['search', 'Suche']], t = [];
   for (i = 0; i < tabs.length; i++) { t.push('<span data-sp="r:tab:' + tabs[i][0] + '"' + (radio.tab === tabs[i][0] ? ' class="act"' : '') + '>' + tabs[i][1] + '</span>'); }
@@ -1400,6 +1422,7 @@ function radioTap(a) {
   if (a.indexOf('r:tab:') === 0) { radio.tab = a.substr(6); radio.error = ''; render(); return; }
   if (a === 'r:reload') { radio.error = ''; radioLoad(true); return; }
   if (a === 'r:find') { radioSearch(); return; }
+  if (a === 'r:out') { radioPick(); return; }
   if (a === 'r:toggle') {
     if (radio.status === 'play' || radio.status === 'load') { radioStop(); }
     else if (radio.cur) { radioPlay(radio.cur); }

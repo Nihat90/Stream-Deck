@@ -159,6 +159,8 @@ Oben gibt es den Tab **Radio**. Unter **Deutschland** und **Türkei** stehen die
 
 Die Musik spielt **direkt auf dem iPad**, der Mac liefert nur die Senderliste (aus dem freien Verzeichnis radio-browser.info). Darum läuft das Radio auch, wenn am Mac ein anderer Benutzer angemeldet ist. Für die Soundbar koppelst du das iPad einmal per Bluetooth: Soundbar auf **BT**, **Source** 5 Sekunden halten, dann am iPad unter **Einstellungen → Bluetooth** verbinden. Die Lautstärke regelst du mit den Tasten am iPad oder an der Soundbar.
 
+**Warum spielt es manchmal am iPad statt an der Soundbar?** Die Soundbar spielt per Bluetooth immer nur von einem Gerät. Hängt sie noch am Mac (z. B. nach YouTube Music oder Spotify), bekommt das iPad sie nicht. Darum gibt der Mac die Soundbar beim Start eines Senders automatisch frei (`blueutil --disconnect`) und hält Spotify bzw. YouTube Music am Mac an. Ausschalten: `"radioRelease": "off"` unter `settings` in `config.json`. Verbinden kann eine Webseite Bluetooth nicht selbst, und iOS 12 lässt das auch nicht über das Kontrollzentrum zu. Darum einmal am iPad **Einstellungen → Bluetooth → Soundbar** antippen. Ist die Soundbar verbunden, wechselt der Knopf **Ausgabe** im Radio-Tab mit einem Tipp zwischen iPad und Soundbar (die iOS-Auswahl für AirPlay und Bluetooth). Tipp: War das iPad das zuletzt verbundene Gerät, verbindet sich die Soundbar beim Einschalten auf BT oft von selbst wieder.
+
 Das Radio läuft, solange die Stream-Deck-Seite offen ist, auch im Ruhemodus. Sperrst du das iPad mit der Taste oben, kann iOS die Wiedergabe anhalten.
 
 ## Soundbar (Bluetooth)

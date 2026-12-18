@@ -91,6 +91,22 @@ class AudioOutput:
         self._run([sas, "-t", "output", "-s", name])
         return name
 
+    def release(self, want="Soundbar"):
+        """Trennt den Mac per Bluetooth vom Geraet (z. B. der Soundbar), damit sich ein anderes
+        Geraet wie das iPad verbinden kann. Liefert den Namen oder None (nicht verbunden/kein blueutil)."""
+        bu = self._find("blueutil")
+        if not bu:
+            return None
+        try:
+            paired = json.loads(self._run([bu, "--paired", "--format", "json"]) or "[]")
+        except ValueError:
+            return None
+        for d in paired:
+            if want.lower() in str(d.get("name") or "").lower() and d.get("connected"):
+                self._run([bu, "--disconnect", d["address"]], timeout=20)
+                return d.get("name")
+        return None
+
     def _connect_bluetooth(self, want):
         bu = self._find("blueutil")
         if not bu:

@@ -34,6 +34,8 @@ class FakeMac:
                 return json.dumps(self.paired)
             if rest[0] == "--connect":
                 self.outputs.append(BAR)
+            if rest[0] == "--disconnect":
+                self.outputs = [o for o in self.outputs if o != BAR]
             return ""
         raise AssertionError(args)
 
@@ -75,6 +77,19 @@ class SetTest(unittest.TestCase):
         with self.assertRaises(RuntimeError) as cm:
             audio(FakeMac([], ""), tools=()).set("Soundbar")
         self.assertIn("brew install", str(cm.exception))
+
+
+class ReleaseTest(unittest.TestCase):
+    def test_trennt_verbundene_soundbar(self):
+        fake = FakeMac([SPEAKERS, BAR], BAR, paired=[{"name": "[AV] Samsung Soundbar Q60T", "address": "aa-bb", "connected": True}])
+        self.assertEqual(audio(fake).release("Soundbar"), "[AV] Samsung Soundbar Q60T")
+        self.assertIn(["/opt/homebrew/bin/blueutil", "--disconnect", "aa-bb"], fake.calls)
+
+    def test_nicht_verbunden_oder_ohne_blueutil(self):
+        fake = FakeMac([SPEAKERS], SPEAKERS, paired=[{"name": "Soundbar", "address": "aa", "connected": False}])
+        self.assertIsNone(audio(fake).release("Soundbar"))
+        self.assertFalse(any("--disconnect" in c for c in fake.calls))
+        self.assertIsNone(audio(fake, tools=("SwitchAudioSource",)).release("Soundbar"))
 
 
 if __name__ == "__main__":

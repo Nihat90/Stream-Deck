@@ -274,6 +274,9 @@
           cb(d.stations || [], d.ok ? '' : (d.error || 'Fehler'));
         }, 20000);
       },
+      releaseSoundbar: function (cb) {
+        xhr('POST', '/api/audio/release', {}, function (err, d) { cb(err || !d ? null : d); }, 30000);
+      },
       tvPair: function (code, cb) {
         xhr('POST', '/api/tv/pair', { code: code }, function (err, d) {
           cb(err || !d ? ytmErr(err) : (d.ok ? '' : (d.error || 'Fehler')), d && d.name);

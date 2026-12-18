@@ -843,6 +843,27 @@ def ytmusic_player_login():
 radio = Radio()
 
 
+@app.route("/api/audio/release", methods=["POST"])
+def audio_release():
+    """Radio startet auf dem iPad: Mac-Musik anhalten und die Soundbar per Bluetooth freigeben,
+    damit sie sich mit dem iPad verbinden kann (eine Soundbar spielt nur von einem Geraet)."""
+    if (load_config().get("settings") or {}).get("radioRelease", "on") == "off":
+        return jsonify({"ok": True, "released": None})
+    try:
+        name = audio.release("Soundbar")
+    except Exception as e:  # noqa: BLE001 - Radio laeuft trotzdem
+        log("Soundbar freigeben:", e)
+        return jsonify({"ok": False, "error": str(e)})
+    if name:
+        ytm.pause_quietly()
+        try:
+            osascript('if application "Spotify" is running then tell application "Spotify" to pause')
+        except Exception:  # noqa: BLE001
+            pass
+        log("Soundbar fuer das iPad freigegeben:", name)
+    return jsonify({"ok": True, "released": name})
+
+
 @app.route("/api/radio")
 def radio_list():
     """Senderliste fuers iPad: ?country=DE bzw. ?q=Suchbegriff. Abgespielt wird auf dem iPad."""

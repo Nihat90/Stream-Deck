@@ -110,8 +110,12 @@
       if (!s) { return; }
       /* Neue Version auf dem Mac (git pull): Seite neu laden, auch in der Home-Bildschirm-App */
       if (s.build) {
-        if (build && build !== s.build) { location.reload(); return; }
-        build = s.build;
+        if (build && build !== s.build) {
+          /* Laeuft gerade das Radio auf dem iPad, erst danach neu laden (sonst verstummt es) */
+          if (!(api.busy && api.busy())) { location.reload(); return; }
+        } else {
+          build = s.build;
+        }
       }
       for (var k in s) { if (s.hasOwnProperty(k)) { mac[k] = s[k]; } }
       api.updateLive();

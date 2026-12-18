@@ -264,6 +264,8 @@ html.ramazan.th-nacht,.ramazan.th-nacht body{background:#0a1030 url("data:image/
 .mu-src span{display:inline-block;width:50%;font-size:.72em;height:2.64em;line-height:2.64em;font-weight:700;opacity:.6;vertical-align:top;border-radius:1.32em}
 .mu-src.sp .s1,.mu-src.yt .s2{opacity:1;background:#1db954;color:#06140b}
 .mu-src.yt .s2{background:#ff0033;color:#fff}
+.mu-src.rd{background:#ff9f1c}
+.mu-src.rd span{visibility:hidden}
 .mu .song{margin-top:.5em;font-size:1em}
 .mu .meter{margin:.5em .2em 0}
 .mu-ctl{margin-top:.55em;height:2.8em;white-space:nowrap}
@@ -307,6 +309,7 @@ html.ramazan.th-nacht,.ramazan.th-nacht body{background:#0a1030 url("data:image/
 .dmu-h{height:1.6em;white-space:nowrap;overflow:hidden}
 .dmu-src{display:inline-block;height:2.05em;line-height:2.05em;padding:0 .85em;border-radius:1.05em;font-size:.78em;font-weight:700;background:#1db954;color:#06140b;vertical-align:top}
 .dmu-src.yt{background:#ff0033;color:#fff}
+.dmu-src.rd{background:#ff9f1c;color:#1a1206}
 .dmu-where{display:inline-block;font-size:.78em;line-height:2.05em;opacity:.7;margin-left:.6em;vertical-align:top}
 .dmu-now{margin-top:.8em;height:4em;overflow:hidden}
 .dmu-art{float:left;width:4em;height:4em;margin-right:.9em;border-radius:.75em;background:#2b5cff;
@@ -654,7 +657,11 @@ var SONGS = [
   { title: 'Signal', artist: 'Ostwind Trio', len: 199 }
 ];
 var mac = { volume: 50, muted: false, playing: true, song: 0, pos: 37, cpu: 23, title: '', artist: '', len: 0 };
+function radioActive() { return !!(radio.want && radio.cur); }
 function curSong() {
+  if (radioActive()) {
+    return { title: radio.cur.name, artist: 'Radio' + (radio.status === 'play' ? '' : ' · ' + radioStatusText()), len: 0, art: radio.cur.logo || '' };
+  }
   if (window.SD_LIVE) { return { title: mac.title || '', artist: mac.artist || '', len: mac.len || 0, art: mac.art || '' }; }
   var x = SONGS[mac.song];
   return { title: x.title, artist: x.artist, len: x.len, art: SAMPLE_PHOTOS[mac.song % SAMPLE_PHOTOS.length] };
@@ -758,6 +765,7 @@ if (window.SD_BACKEND) {
   Backend = window.SD_BACKEND({
     mac: mac, toast: toast,
     updateLive: function () { updateLive(); },
+    busy: function () { return radio.want; },  /* Radio laeuft: nicht neu laden, sonst verstummt es */
     setConfig: function (c) { config = normConfig(c); ticker.text = ''; tickerPaint(); render(); ramadanTick(); },
     spotifyChanged: function (st) { spotify.status = st; spotify.list = null; render(); }
   });
@@ -787,7 +795,7 @@ var PAGE_KINDS = {
 var curPage = 0;
 var spotify = { status: null, list: null, error: '', loading: false };
 /* Internetradio: Senderlisten vom Mac, abgespielt direkt auf dem iPad */
-var radio = { tab: 'fav', lists: {}, view: [], q: '', error: '', loading: false, cur: null, status: 'stop' };
+var radio = { tab: 'fav', lists: {}, view: [], q: '', error: '', loading: false, cur: null, status: 'stop', want: false, tries: 0, retry: null, lastT: 0, lastAt: 0, startAt: 0 };
 /* YouTube Music: Daten kommen aus dem Browser-Tab auf dem Mac */
 var ytm = { pinfo: null, tab: 'queue', queue: null, list: null, results: null, q: '', error: '', notab: false, loading: false, searching: false };
 function normConfig(c) {
@@ -857,7 +865,7 @@ function drawTabs() {
 function musicInner(t, sz) {
   if (sz.deck) {
     return '<div class="in mu dmu"><div class="dmu-h"><span class="dmu-src" data-live="musrc2" data-z="src:spotify">Spotify</span>' +
-      '<span class="dmu-where">' + (window.SD_LIVE ? 'läuft am Mac' : 'Vorschau') + '</span></div>' +
+      '<span class="dmu-where" data-live="muwhere">' + (window.SD_LIVE ? 'läuft am Mac' : 'Vorschau') + '</span></div>' +
       '<div class="dmu-now"><div class="dmu-art" data-live="art"></div><div class="dmu-t"><div class="song" data-live="song"></div><div class="sub" data-live="artist"></div></div></div>' +
       '<div class="meter"><i data-live="songbar"></i></div>' +
       '<div class="dmu-ctl"><span class="mb" data-z="m:previous">' + svg('prev') + '</span><span class="mb pp" data-z="m:playpause" data-live="ppicon"></span>' +
@@ -1282,19 +1290,57 @@ function radioAudio() {
   audioEl.preload = 'none';
   audioEl.setAttribute('x-webkit-airplay', 'allow');
   document.body.appendChild(audioEl);
-  audioEl.addEventListener('playing', function () { radio.status = 'play'; radioPaint(); }, false);
-  audioEl.addEventListener('waiting', function () { if (radio.status !== 'stop') { radio.status = 'load'; radioPaint(); } }, false);
-  audioEl.addEventListener('error', function () { if (radio.status !== 'stop') { radio.status = 'err'; radioPaint(); } }, false);
-  audioEl.addEventListener('pause', function () { if (radio.status === 'play') { radio.status = 'stop'; radioPaint(); } }, false);
+  audioEl.addEventListener('playing', function () { radio.status = 'play'; radio.tries = 0; radio.lastAt = new Date().getTime(); radioPaint(); }, false);
+  audioEl.addEventListener('waiting', function () { if (radio.want) { radio.status = 'load'; radioPaint(); } }, false);
+  /* Abbruch (WLAN-Aussetzer, Sender trennt, iOS unterbricht): selbst neu verbinden, solange gewuenscht */
+  audioEl.addEventListener('error', function () { radioLost(); }, false);
+  audioEl.addEventListener('ended', function () { radioLost(); }, false);
+  /* Pause von aussen (Kontrollzentrum, Kopfhoerer-Taste): als Stopp werten, nicht neu starten.
+     Kurz nach einem (Neu-)Start feuert iOS beim Quellwechsel selbst ein pause, das zaehlt nicht. */
+  audioEl.addEventListener('pause', function () {
+    if (!radio.want || radio.retry || new Date().getTime() - radio.startAt < 2000) { return; }
+    /* Bei Stream-Ende kommt pause vor ended: kurz warten, dann entscheiden */
+    setTimeout(function () {
+      if (!radio.want || radio.retry || !audioEl.paused) { return; }
+      if (audioEl.ended || audioEl.error) { radioLost(); return; }
+      radio.want = false; radio.status = 'stop'; radioPaint();
+    }, 400);
+  }, false);
   return audioEl;
 }
-function radioPlay(st) {
+function radioLost() {
+  if (!radio.want || radio.retry) { return; }
+  if (audioEl && !audioEl.paused && !audioEl.error && new Date().getTime() - radio.startAt < 2000) { return; }
+  radio.tries++;
+  if (radio.tries > 30) { radio.want = false; radio.status = 'err'; radioPaint(); return; }
+  radio.status = 'load'; radioPaint();
+  var wait = Math.min(30, radio.tries * 2) * 1000;
+  radio.retry = setTimeout(function () {
+    radio.retry = null;
+    if (radio.want && radio.cur) { radioStart(); }
+  }, wait);
+}
+/* Wachhund: steht die Wiedergabezeit 20 s still, obwohl es laufen soll, neu verbinden */
+setInterval(function () {
+  if (!radio.want || !audioEl || radio.retry) { return; }
+  var t = audioEl.currentTime || 0, now = new Date().getTime();
+  if (t !== radio.lastT) { radio.lastT = t; radio.lastAt = now; return; }
+  if (now - radio.lastAt > 20000) { radio.lastAt = now; radioLost(); }
+}, 5000);
+function radioStart() {
   var a = radioAudio(), p;
-  radio.cur = { id: st.id, name: st.name, url: st.url, logo: st.logo || '', info: st.info || '' };
-  radio.status = 'load';
-  a.src = st.url;
+  radio.status = 'load'; radio.startAt = radio.lastAt = new Date().getTime(); radio.lastT = -1;
+  a.src = radio.cur.url;
+  try { a.load(); } catch (e0) {}
   try { p = a.play(); } catch (e) { p = null; }
-  if (p && p.then) { p.then(null, function () { if (radio.status !== 'stop') { radio.status = 'err'; radioPaint(); } }); }
+  if (p && p.then) { p.then(null, function () { radioLost(); }); }
+  radioPaint();
+}
+function radioPlay(st) {
+  radio.cur = { id: st.id, name: st.name, url: st.url, logo: st.logo || '', info: st.info || '' };
+  radio.want = true; radio.tries = 0;
+  if (radio.retry) { clearTimeout(radio.retry); radio.retry = null; }
+  radioStart();
   try { window.localStorage.setItem('streamdeck.radio', JSON.stringify(radio.cur)); } catch (e2) {}
   radioPaint();
   radioRelease();
@@ -1309,6 +1355,13 @@ function radioRelease() {
     }
   });
 }
+/* Weiter/Zurueck auf der Startseite: naechster Lieblingssender */
+function radioStep(dir) {
+  var list = config.radio || [], i = radio.cur ? radioIsFav(radio.cur.id) : -1;
+  if (list.length < 2 && i > -1) { return; }
+  if (!list.length) { toast('Radio', 'Lege im Radio-Tab Lieblingssender mit dem Stern an, dann blätterst du hier.', ''); return; }
+  radioPlay(list[(i + dir + list.length) % list.length]);
+}
 function radioCanPick() {
   return !!radioAudio().webkitShowPlaybackTargetPicker;
 }
@@ -1318,7 +1371,8 @@ function radioPick() {
   }
 }
 function radioStop() {
-  radio.status = 'stop';
+  radio.want = false; radio.status = 'stop';
+  if (radio.retry) { clearTimeout(radio.retry); radio.retry = null; }
   if (audioEl) { audioEl.pause(); audioEl.removeAttribute('src'); try { audioEl.load(); } catch (e) {} }
   radioPaint();
 }
@@ -1328,7 +1382,7 @@ function radioIsFav(id) {
 }
 function radioStatusText() {
   if (!radio.cur) { return 'Wähle einen Sender'; }
-  return { play: 'Läuft auf dem iPad', load: 'Verbinde …', err: 'Sender nicht erreichbar', stop: 'Gestoppt' }[radio.status] || '';
+  return { play: 'Läuft auf dem iPad', load: radio.tries ? 'Verbindung weg, verbinde neu …' : 'Verbinde …', err: 'Sender nicht erreichbar', stop: 'Gestoppt' }[radio.status] || '';
 }
 function radioListHtml() {
   var h = [], i, st, list = radio.tab === 'fav' ? config.radio : radio.lists[radio.tab];
@@ -1355,10 +1409,11 @@ function radioListHtml() {
 }
 function radioPaint() {
   var c = radio.cur;
+  updateLive();
   setLive('rdname', function (el) { el.textContent = c ? c.name : 'Radio'; });
   setLive('rdstat', function (el) { el.textContent = radioStatusText(); });
   setLive('rdbtn', function (el) {
-    var want = radio.status === 'stop' || radio.status === 'err' ? 'play' : 'pause';
+    var want = radio.want ? 'pause' : 'play';
     if (el.getAttribute('data-s') !== want) { el.setAttribute('data-s', want); el.innerHTML = svg(want); }
   });
   setLive('rdart', function (el) {
@@ -1424,7 +1479,7 @@ function radioTap(a) {
   if (a === 'r:find') { radioSearch(); return; }
   if (a === 'r:out') { radioPick(); return; }
   if (a === 'r:toggle') {
-    if (radio.status === 'play' || radio.status === 'load') { radioStop(); }
+    if (radio.want) { radioStop(); }
     else if (radio.cur) { radioPlay(radio.cur); }
     else { toast('Radio', 'Wähle zuerst einen Sender aus der Liste.', ''); }
     return;
@@ -1439,7 +1494,7 @@ function radioTap(a) {
     return;
   }
   if (a.indexOf('r:p:') === 0) {
-    if (radio.cur && radio.cur.id === st.id && radio.status !== 'stop' && radio.status !== 'err') { radioStop(); } else { radioPlay(st); }
+    if (radio.cur && radio.cur.id === st.id && radio.want) { radioStop(); } else { radioPlay(st); }
   }
 }
 
@@ -1611,15 +1666,15 @@ function setPh(el, url) {
 }
 function updateLive() {
   if (napOn) { return; } /* Ruhemodus: nichts neu zeichnen, spart Rechenzeit */
-  var d = new Date(), s = curSong();
+  var d = new Date(), s = curSong(), rOn = radioActive(), playing = rOn ? radio.status === 'play' : mac.playing;
   setLive('time', function (el) { el.textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()); });
   setLive('date', function (el) { el.textContent = DAYS[d.getDay()] + ', ' + d.getDate() + '. ' + MONTHS[d.getMonth()]; });
   setLive('cpu', function (el) { el.textContent = Math.round(mac.cpu) + '%'; });
   setLive('cpubar', function (el) { el.style.width = Math.round(mac.cpu) + '%'; });
-  setLive('vol', function (el) { el.textContent = mac.muted ? 'Stumm' : mac.volume + '%'; });
+  setLive('vol', function (el) { el.textContent = rOn ? 'iPad' : (mac.muted ? 'Stumm' : mac.volume + '%'); });
   setLive('song', function (el) { el.textContent = s.title; });
-  setLive('artist', function (el) { el.textContent = s.artist + (mac.playing || mac.spotify === false ? '' : ' · Pause'); });
-  setLive('songbar', function (el) { el.style.width = (s.len ? Math.min(100, Math.round(mac.pos / s.len * 100)) : 0) + '%'; });
+  setLive('artist', function (el) { el.textContent = s.artist + (rOn || mac.playing || mac.spotify === false ? '' : ' · Pause'); });
+  setLive('songbar', function (el) { el.style.width = (rOn ? (radio.status === 'play' ? 100 : 0) : (s.len ? Math.min(100, Math.round(mac.pos / s.len * 100)) : 0)) + '%'; });
   setLive('photo', function (el) {
     var tid = el.getAttribute('data-tid'), tile = null, k;
     for (k = 0; config && k < config.tiles.length; k++) { if (config.tiles[k].id === tid) { tile = config.tiles[k]; } }
@@ -1643,20 +1698,23 @@ function updateLive() {
     }
   });
   setLive('output', function (el) {
-    el.parentNode.style.display = ytm.pinfo && ytm.pinfo.target === 'tv' ? 'none' : ''; el.textContent = mac.output ? 'Ton: ' + mac.output : (window.SD_LIVE ? 'Ton: Mac (Soundbar-Tools fehlen?)' : 'Ton: Soundbar'); });
+    el.parentNode.style.display = ytm.pinfo && ytm.pinfo.target === 'tv' ? 'none' : '';
+    if (rOn) { el.textContent = radioCanPick() ? 'Ton: Ausgabe am iPad wählen' : 'Ton: iPad (Bluetooth in den Einstellungen)'; return; }
+    el.textContent = mac.output ? 'Ton: ' + mac.output : (window.SD_LIVE ? 'Ton: Mac (Soundbar-Tools fehlen?)' : 'Ton: Soundbar'); });
   setLive('musrc2', function (el) {
-    var yt = mac.source === 'ytmusic', c = 'dmu-src' + (yt ? ' yt' : ''), z = yt ? 'src:ytm' : 'src:spotify';
-    if (el.className !== c) { el.className = c; el.textContent = yt ? 'YouTube Music' : 'Spotify'; el.setAttribute('data-z', z); }
+    var yt = mac.source === 'ytmusic', c = 'dmu-src' + (rOn ? ' rd' : (yt ? ' yt' : '')), z = rOn ? 'src:radio' : (yt ? 'src:ytm' : 'src:spotify');
+    if (el.className !== c) { el.className = c; el.textContent = rOn ? 'Radio' : (yt ? 'YouTube Music' : 'Spotify'); el.setAttribute('data-z', z); }
   });
+  setLive('muwhere', function (el) { el.textContent = rOn ? 'läuft auf dem iPad' : (window.SD_LIVE ? 'läuft am Mac' : 'Vorschau'); });
   setLive('musrc', function (el) {
-    var c = 'mu-src ' + (mac.source === 'ytmusic' ? 'yt' : 'sp');
+    var c = 'mu-src ' + (rOn ? 'rd' : (mac.source === 'ytmusic' ? 'yt' : 'sp'));
     if (el.className !== c) { el.className = c; }
   });
   setLive('spos', function (el) { el.textContent = fmtTime(mac.pos); });
   setLive('slen', function (el) { el.textContent = fmtTime(s.len); });
   setLive('shuf', function (el) { el.className = 'sp-b small' + (mac.shuffle ? ' act' : ''); });
   setLive('ppicon', function (el) {
-    var want = mac.playing ? 'pause' : 'play';
+    var want = playing ? 'pause' : 'play';
     if (el.getAttribute('data-s') !== want) { el.setAttribute('data-s', want); el.innerHTML = svg(want); }
   });
   setLive('npicon', function (el) {
@@ -1753,6 +1811,14 @@ function pageIndexOf(kind) {
 }
 function musicTap(t, z) {
   var a = z ? z.getAttribute('data-z') : 'm:playpause';
+  /* Radio laeuft auf dem iPad: Kachel steuert das Radio statt den Mac */
+  if (radioActive() || a === 'src:radio') {
+    if (a === 'm:playpause') { radioStop(); return; }
+    if (a === 'm:next' || a === 'm:previous') { radioStep(a === 'm:next' ? 1 : -1); return; }
+    if (a.indexOf('v:') === 0) { toast('Radio', 'Lautstärke mit den Tasten am iPad oder an der Soundbar.', ''); return; }
+    if (a === 'out') { if (radioCanPick()) { radioPick(); } else { toast('Ausgabe', 'Am iPad: Einstellungen, Bluetooth, Soundbar antippen.', ''); } return; }
+    if (a === 'src:radio') { var rp = pageIndexOf('radio'); if (rp >= 0) { goPage(rp); } return; }
+  }
   if (a.indexOf('m:') === 0) { Backend.run({ type: 'media', value: a.substr(2) }, t.label); return; }
   if (a.indexOf('v:') === 0) { Backend.run({ type: 'volume', value: a.substr(2) }, 'Lautstärke'); return; }
   if (a === 'out') { Backend.run({ type: 'audio_output', value: t.output || 'Soundbar|MacBook' }, 'Tonausgang'); return; }
